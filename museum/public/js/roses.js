@@ -18,8 +18,8 @@ export function rosePlace(k, w) {
 // counts … 絵ごとの本数。slots・sizes と同じ順
 export function createRoses(model, slots, sizes, counts, env) {
   const group = new THREE.Group();
-  const shape = new THREE.PlaneGeometry(0.24, 0.74).rotateX(-Math.PI / 2).translate(0, 0, 0.30);
-  const shade = new THREE.MeshBasicMaterial({ map: softTexture(), transparent: true, depthWrite: false, toneMapped: false });
+  const { shape, map } = shadowOf(model.geometry);
+  const shade = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
   const beds = new Map(); // 絵の番号 → 並べた花
   let laying = null;      // いま置いている花 { bed, k, at }
 
@@ -70,17 +70,37 @@ export function createRoses(model, slots, sizes, counts, env) {
   };
 }
 
-// 床に落ちる、やわらかい影
-function softTexture() {
-  const canvas = Object.assign(document.createElement('canvas'), { width: 32, height: 96 });
+// 床に落ちる影。花の形を真上から写し取り、床に触れている所の濃い影と、まわりの淡い影を重ねる
+function shadowOf(geometry) {
+  const SCALE = 700;  // 1m あたりの画素
+  const AROUND = 0.07; // ぼかしが広がる分の余白（m）
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox;
+  const [w, h] = [max.x - min.x + 2 * AROUND, max.z - min.z + 2 * AROUND];
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(w * SCALE), height: Math.round(h * SCALE) });
+
+  const outline = new Path2D();
+  const at = geometry.attributes.position;
+  const { index } = geometry;
+  for (let i = 0; i < index.count; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => index.getX(i + k)).map((v) => [(at.getX(v) - min.x + AROUND) * SCALE, (at.getZ(v) - min.z + AROUND) * SCALE]);
+    const flip = (b[0] - a[0]) * (c[1] - a[1]) < (b[1] - a[1]) * (c[0] - a[0]); // 回る向きをそろえないと、重なった所が抜ける
+    outline.moveTo(...a);
+    outline.lineTo(...(flip ? c : b));
+    outline.lineTo(...(flip ? b : c));
+    outline.closePath();
+  }
   const g = canvas.getContext('2d');
-  g.filter = 'blur(6px)'; // 使えないブラウザでは、ふちがくっきりするだけ
-  g.fillStyle = 'rgba(24, 14, 8, .55)';
-  g.fillRect(13, 14, 6, 60);
-  g.beginPath();
-  g.arc(16, 74, 8, 0, 7);
-  g.fill();
+  g.translate(-canvas.width, 0); // 形は画面の外に描き、影だけを中に落とす（Safari は filter のぼかしに対応していない）
+  g.shadowOffsetX = canvas.width;
+  for (const [blur, alpha] of [[0.012, 0.62], [0.05, 0.5]]) {
+    g.shadowBlur = blur * SCALE;
+    g.shadowColor = `rgba(22, 13, 7, ${alpha})`;
+    g.fill(outline);
+  }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  return map;
+  map.anisotropy = 8;
+  const shape = new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2).translate((min.x + max.x) / 2, 0, (min.z + max.z) / 2);
+  return { shape, map };
 }
