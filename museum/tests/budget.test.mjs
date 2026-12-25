@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { fitArtwork, frameParts } from '../public/js/fit.js';
+import { layersFor } from '../public/js/cat.js';
 import { planRooms, roomSteps, VISIBLE_STEPS } from '../public/js/rooms.js';
 
 const PUBLIC = new URL('../public/', import.meta.url);
@@ -33,7 +34,10 @@ test('100点飾っても、どの部屋でも三角形は 300,000 以下', () =>
   };
   const total = (room) => {
     const steps = roomSteps(plan, room);
-    return plan.slots.slice(0, 100).filter((s) => steps.get(s.room) <= VISIBLE_STEPS).reduce((n, s) => n + cost(s), shell);
+    const cat = glb('cat.glb');
+    const layers = layersFor(steps.get(layout.cat.room)); // 毛並みは、同じ形を何枚も重ねて見せている
+    const pet = layers === null ? 0 : all(cat) + layers * triangles(cat, cat.nodes.find((n) => n.name === 'fur'));
+    return plan.slots.slice(0, 100).filter((s) => steps.get(s.room) <= VISIBLE_STEPS).reduce((n, s) => n + cost(s), shell + pet);
   };
   for (const room of Object.keys(plan.boxes)) assert.ok(total(room) <= 300000, `${room}: ${total(room)}`);
   // オープニングでは、外観と玄関を同時に描く

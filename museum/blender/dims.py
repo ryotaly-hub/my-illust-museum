@@ -173,6 +173,9 @@ ANNEX_SLOTS = [
 ]
 PORTRAIT = dict(_slot('michan', 1, MICHAN[0] + H, -3.0, WEST, 1.9, 2.3), y=1.75)   # みっちゃんの肖像
 
+CAT = dict(room='michan', x=MICHAN[0] + H + 0.45, z=-3.3, yaw=math.pi / 2 + 0.3)   # 肖像の下に居ついた黒猫。正面を yaw へ向ける
+CAT_BOX = (-9.7, -9.1, -3.6, -3.0)
+
 
 def _rect(a, b, c, d, **more):
     return dict(minX=a, maxX=b, minZ=c, maxZ=d, **more)
@@ -202,7 +205,7 @@ def colliders():
         for u0, u1 in ((w['u0'], d['u0']), (d['u1'], w['u1'])):
             r = (u0, u1, w['at'] - 0.06, w['at'] + 0.06) if w['axis'] == 'x' else (w['at'] - 0.06, w['at'] + 0.06, u0, u1)
             out.append(_rect(*r, low=True))
-    out += [_rect(*b, low=True) for b in (*BENCHES, POOL, PEN_TABLE)]
+    out += [_rect(*b, low=True) for b in (*BENCHES, POOL, PEN_TABLE, CAT_BOX)]
     unique = []
     for c in out:
         if c not in unique:
@@ -243,6 +246,7 @@ def layout():
         'doors': DOORS + [g['door'] for g in GLASSES],
         'slots': SLOTS,
         'portrait': PORTRAIT,
+        'cat': CAT,
         'annex': {'step': ANNEX_STEP, 'colliders': _walls([ANNEX], [d for d in DOORS if d['id'] == '4-annex'] + [ANNEX_END]),
                   'slots': ANNEX_SLOTS, 'end': ANNEX_END},
         'rooms': {name: _box(r) for name, r in ROOMS.items()},

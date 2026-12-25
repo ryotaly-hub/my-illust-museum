@@ -26,6 +26,8 @@ export async function loadMuseum(renderer, layout, onProgress) {
   return { group, frame: frame.scene, env, addAnnexes: (n) => addAnnexes(group, n, layout, textures, env, renderer) };
 }
 
+export const loadCat = () => new GLTFLoader().loadAsync(`${BASE}cat.glb`);
+
 // 焼き付けた建物 1 つ分（形・木・光の画像・映り込み）。others … いっしょに待つ、ほかのファイル
 async function loadScene(renderer, name, data, others, onProgress) {
   const files = [...Object.values(data.lightmaps), ...Object.values(data.probes)].map((x) => x.file);

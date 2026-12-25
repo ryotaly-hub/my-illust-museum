@@ -7,7 +7,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
-export async function openChrome(args = []) {
+// Chrome は、まれに起動の途中で固まる。15 秒待って通信口が開かなければ、終わらせてもう一度だけ起動する
+async function launch(args, retry = true) {
   const dir = await mkdtemp(join(tmpdir(), 'museum-chrome-'));
   const child = spawn(CHROME, ['--headless=new', `--user-data-dir=${dir}`, '--no-first-run', '--hide-scrollbars',
     '--remote-debugging-port=0', ...args, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -20,7 +21,17 @@ export async function openChrome(args = []) {
       if (m) resolve(m[1]);
     });
     child.on('exit', () => reject(new Error('Chrome を起動できません')));
+    setTimeout(resolve, 15000).unref();
   });
+  if (port) return { dir, child, port };
+  child.stderr.destroy();
+  child.kill('SIGKILL');
+  if (!retry) throw new Error('Chrome が起動の途中で止まりました');
+  return launch(args, false);
+}
+
+export async function openChrome(args = []) {
+  const { dir, child, port } = await launch(args);
   const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
   const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
   await new Promise((resolve) => ws.addEventListener('open', resolve, { once: true }));

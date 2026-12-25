@@ -9,8 +9,9 @@ const broken = await serve('models/');
 const noLibrary = await serve('vendor/');
 const noPicture = await serve('sample/2');
 const noOutside = await serve('models/exterior');
+const noCat = await serve('models/cat');
 const home = `${normal.url}?view=entrance`; // オープニングを出さずに、玄関から始める
-after(() => { for (const s of [normal, broken, noLibrary, noPicture, noOutside]) s.close(); });
+after(() => { for (const s of [normal, broken, noLibrary, noPicture, noOutside, noCat]) s.close(); });
 
 const message = 'document.getElementById("message").textContent';
 const retryShown = 'getComputedStyle(document.getElementById("retry")).display !== "none"';
@@ -292,6 +293,23 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 240000 }, async (t) 
       await c.evaluate(`window.states = []; new MutationObserver(() => states.push(document.documentElement.dataset.state)).observe(document.documentElement, { attributeFilter: ['data-state'] }); document.getElementById('enter').click()`);
       assert.ok(await until(async () => await state(c) === 'ready', 30000));
       assert.deepEqual(await c.evaluate('states'), ['ready']);
+    })),
+    t.test('みっちゃんの間の黒猫が動く。動きを減らす設定では、じっとしている', () => withChrome([], async (c) => {
+      const frames = async () => {
+        assert.equal(await c.open(`${normal.url}?view=michan`), 'ready');
+        await sleep(1500);
+        const shot = async () => (await c.send('Page.captureScreenshot', { format: 'png' })).data;
+        const first = await shot();
+        await sleep(700);
+        return first === await shot();
+      };
+      assert.equal(await frames(), false);
+      await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      assert.equal(await frames(), true);
+      assert.deepEqual(c.errors, []);
+    })),
+    t.test('黒猫を読めなくても、入館できる', () => withChrome([], async (c) => {
+      assert.equal(await c.open(`${noCat.url}?view=michan`), 'ready');
     })),
     t.test('館内図で、今いる部屋がわかり、選んだ部屋へ移れる。自動の歩きは残らない', () => withChrome([], async (c) => {
       await c.open(`${home}&perf`, { width: 1000, height: 563 });

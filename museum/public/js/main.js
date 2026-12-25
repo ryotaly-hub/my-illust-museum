@@ -3,8 +3,9 @@
 // ?works=数 で、飾る絵の数を変える（仮の絵をくり返す）。
 
 import * as THREE from 'three';
-import { loadMuseum, loadOutside } from './loader.js';
+import { loadMuseum, loadOutside, loadCat } from './loader.js';
 import { hangArtworks, loadFont } from './artworks.js';
+import { createCat, belowPortrait } from './cat.js';
 import { furnish, SIGNS } from './furnish.js';
 import { planRooms, tour, roomAt, roomSteps } from './rooms.js';
 import { createControls } from './controls.js';
@@ -91,10 +92,11 @@ async function start(context) {
   if (context.isContextLost()) return;
   const intro = outside && createOpening({ renderer, scene, camera, outside, layout, onTick: (dt) => { if (quality.tick(dt)) resize(); } });
 
-  const [{ group, frame, env, addAnnexes }, samples, artist] = await Promise.all([
+  const [{ group, frame, env, addAnnexes }, samples, artist, pet] = await Promise.all([
     loadMuseum(renderer, layout, intro ? intro.progress : bar),
     json(WORKS),
     json(ARTIST),
+    loadCat().catch((err) => { console.warn(err); return null; }), // 猫がいなくても、見学はできる
   ]);
   const count = params.has('works') ? Math.min(200, Math.max(0, Math.floor(Number(params.get('works'))) || 0)) : SAMPLE_COUNT;
   const works = [...Array.from({ length: count }, (_, i) => samples[i % samples.length]), artist];
@@ -106,12 +108,23 @@ async function start(context) {
   const hung = hangArtworks(works, slots, frame, env);
   const inside = new THREE.Group();
   inside.add(group, hung.group, furnish(layout, plan, tour(layout, plan), frame, env, count));
+  const cat = pet && createCat(pet, layout.cat, env[layout.cat.room]);
+  if (cat) {
+    inside.add(cat.root);
+    const size = hung.sizes.at(-1);
+    size.below = belowPortrait(layout.portrait, size.h); // 肖像の前に立ったとき、猫まで見える所に立つ
+  }
   if (context.isContextLost()) return; // 読み込み中に失われた。エラーの画面を出したままにする
 
   const from = layout.views[params.get('view')] ?? layout.spawn;
   let pos = { x: from.x, z: from.z };
   let room = roomAt(plan, pos);
-  await hung.focus(roomSteps(plan, room));
+  const focus = (name) => {
+    const steps = roomSteps(plan, name);
+    cat?.focus(steps.get(layout.cat.room));
+    return hung.focus(steps);
+  };
+  await focus(room);
   if (context.isContextLost()) return;
   if (intro) {
     await intro.play(inside, ['front_door', 'front_handle'].map((n) => group.getObjectByName(n)));
@@ -175,7 +188,7 @@ async function start(context) {
       moving = controls.paused = true;
       $('light').classList.add('on');
       const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
-      const ready = hung.focus(roomSteps(plan, name));
+      const ready = focus(name);
       await wait(300);
       await Promise.race([ready, wait(2000)]); // 絵の読み込みが遅いときは、待たずに移る
       auto.cancel();
@@ -239,7 +252,7 @@ async function start(context) {
     const here = roomAt(plan, pos, room);
     if (here !== room) {
       room = here;
-      hung.focus(roomSteps(plan, room));
+      focus(room);
     }
     if (steps > 1.5) root.classList.add('walked');
     const bob = calm ? 0 : Math.sin(steps * 4.2) * 0.012 * Math.min(1, Math.hypot(velocity.x, velocity.z));
@@ -248,6 +261,7 @@ async function start(context) {
     // 自動で歩いている間は、通りすがりの絵の解説を出さない
     caption.show(auto.active ? guide : facing(pos, controls.yaw, slots, caption.shown, colliders));
     if (caption.shown >= 0) root.classList.add('walked'); // 絵の前まで来られたら、操作の案内は消す
+    if (cat?.root.visible && !calm) cat.update(now / 1000, Math.min(dt, 0.1), camera.position);
     renderer.render(scene, camera);
     if (quality.tick(dt)) resize();
     perf?.(dt, quality.ratio, pos, controls.yaw);

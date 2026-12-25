@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stepWalker } from '../public/js/walker.js';
+import { standAt, freeView } from '../public/js/viewing.js';
+import { belowPortrait } from '../public/js/cat.js';
 
 import { planRooms } from '../public/js/rooms.js';
 
@@ -60,6 +62,31 @@ test('玄関からまっすぐ進むと第1展示室に入る', () => {
 
 test('みっちゃんの間の入口を通れる', () => {
   assert.ok(walk({ x: 0, z: -3 }, { x: -1, z: 0 }, 6).x < -4.5);
+});
+
+test('黒猫は、みっちゃんの肖像の下の床にいて、通り抜けられない', () => {
+  const { cat, portrait } = layout;
+  assert.equal(cat.room, 'michan');
+  assert.ok(Math.abs(cat.z - portrait.z) < portrait.maxW / 2, '肖像の幅の中にいる');
+  assert.ok(cat.x - portrait.x > 0.25 && cat.x - portrait.x < 0.8, '壁のすぐ前にいる');
+  assert.ok(!canStand(cat));
+  const end = walk({ x: -6, z: cat.z }, { x: -1, z: 0 }, 8);
+  assert.ok(end.x > cat.x + 0.4, `猫に重なった: ${end.x}`);
+});
+
+test('みっちゃんの肖像の前に立つと、下にいる黒猫も画面に入り、スティックと重ならない', () => {
+  const { cat, portrait } = layout;
+  for (const [name, w, h, fov] of [['パソコン', 1280, 720, 60], ['iPad 横', 1180, 820, 60], ['iPhone 縦', 390, 844, 76]]) {
+    const size = { w: 1.9, h: portrait.maxH };
+    const p = standAt(portrait, { ...size, below: belowPortrait(portrait, size.h) }, freeView(w, h, fov), layout.eye);
+    const t = Math.tan((fov * Math.PI) / 360);
+    const depth = p.x - cat.x;                                    // 肖像は東を向いているので、正面に立つと奥が -x
+    const across = (p.z - cat.z) / (depth * t * (w / h));         // 画面の右端が 1
+    const up = Math.tan(Math.atan((0.02 - layout.eye) / depth) - p.pitch) / t; // 足元。画面の下端が -1
+    assert.ok(up > -1, `${name}: 足元が切れる（${up.toFixed(2)}）`);
+    const left = ((across + 1) / 2) * w - (0.2 / (depth * t * 2)) * h; // 猫の左端（画素）
+    assert.ok(left > 24 + 120, `${name}: スティックに重なる（${left.toFixed(0)}）`);
+  }
 });
 
 test('どちらへ歩き続けても館の外に出ない', () => {

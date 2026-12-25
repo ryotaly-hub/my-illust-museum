@@ -11,4 +11,4 @@
 | 玄関と外観の館名の書体（形だけを使う） | [Cormorant Garamond](https://fonts.google.com/specimen/Cormorant+Garamond) | SIL OFL 1.1 |
 | 仮の絵 `museum/public/sample/` | 画像生成（Nano Banana 2） | 自作 |
 
-色壁・カーペット・しっくい・真鍮・革・水・葉は、画像を使わず数値だけで作っている。
+黒猫・色壁・カーペット・しっくい・真鍮・革・水・葉は、画像を使わず数値だけで作っている。

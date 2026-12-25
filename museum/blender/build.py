@@ -2,7 +2,7 @@
 
 使い方（リポジトリの一番上で）:
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 \
-    -P museum/blender/build.py -- --out museum/public/models --quality final [--only layout|building|frame|exterior]
+    -P museum/blender/build.py -- --out museum/public/models --quality final [--only layout|building|frame|exterior|cat]
 
 --bake 名前,名前  … その物だけ焼き直す（ほかは前回の結果を使う。空文字なら全部使い回す）
 --reference フォルダ … 見本画像も描く
@@ -20,6 +20,7 @@ sys.dont_write_bytecode = True
 
 import bake  # noqa: E402
 import building  # noqa: E402
+import cat  # noqa: E402
 import dims  # noqa: E402
 import exterior  # noqa: E402
 import frame  # noqa: E402
@@ -29,7 +30,7 @@ import materials  # noqa: E402
 parser = argparse.ArgumentParser()
 parser.add_argument('--out', required=True)
 parser.add_argument('--quality', choices=['draft', 'final'], default='draft')
-parser.add_argument('--only', choices=['layout', 'building', 'frame', 'exterior'])
+parser.add_argument('--only', choices=['layout', 'building', 'frame', 'exterior', 'cat'])
 parser.add_argument('--bake')
 parser.add_argument('--reference')
 args = parser.parse_args(sys.argv[sys.argv.index('--') + 1:])
@@ -61,6 +62,10 @@ def write_scene(name, extra):
     bake.export([o for o in things if o.get('vertex_light')], out / f'{name}_trees.glb', trees=True)
     return extra
 
+
+if args.only in (None, 'cat'):
+    cat.export(out / 'cat.glb')
+    bpy.ops.wm.read_factory_settings(use_empty=True)
 
 mats = materials.make_all()
 
