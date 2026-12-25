@@ -52,13 +52,17 @@ def encode_hdr(arr, path, quality=92, top=99.9):
     return round(scale, 5)
 
 
-def blur(a, sigma):
-    """2 次元配列のぼかし（端は折り返しなし）"""
-    r = max(1, int(sigma * 3))
-    k = np.exp(-0.5 * (np.arange(-r, r + 1) / sigma) ** 2)
-    k /= k.sum()
-    for axis in (0, 1):
-        pad = [(r, r) if i == axis else (0, 0) for i in range(2)]
-        p = np.pad(a, pad, mode='edge')
-        a = np.apply_along_axis(lambda m: np.convolve(m, k, 'valid'), axis, p)
-    return a
+def noise(size, sigma, seed):
+    """上下左右がつながる、なめらかなむら（平均 0、ばらつき 1）"""
+    f = np.fft.fftfreq(size)
+    soft = np.exp(-2 * (np.pi * sigma) ** 2 * (f[:, None] ** 2 + f[None, :] ** 2))
+    a = np.fft.ifft2(np.fft.fft2(np.random.default_rng(seed).standard_normal((size, size))) * soft).real
+    return (a - a.mean()) / a.std()
+
+
+def bumps(height, step):
+    """高さ（m）の画像から、上下左右がつながる法線の画像を作る。step は 1 画素の実寸"""
+    gx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) / (2 * step)
+    gy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) / (2 * step)
+    n = np.stack([-gx, gy, np.ones_like(gx)], axis=2)
+    return n / np.linalg.norm(n, axis=2, keepdims=True) * 0.5 + 0.5

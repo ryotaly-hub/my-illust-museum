@@ -37,7 +37,7 @@ export function furnish(layout, plan, route, frame, env, count) {
   const list = marks(route, 2);
   const arrow = new THREE.ShapeGeometry(new THREE.Shape([[-0.06, -0.12], [0, -0.075], [0.06, -0.12], [0, 0.14]].map(([x, y]) => new THREE.Vector2(x, y))));
   arrow.rotateX(-Math.PI / 2);
-  const brass = lit(frame.getObjectByName('lamp').material, env.room1);
+  const brass = lit(frame.getObjectByName('gate_posts').material, env.room1);
   brass.color.multiplyScalar(0.55); // 明るい床で見えるように、いぶした色にする
   const inlay = new THREE.InstancedMesh(arrow, brass, list.length);
   list.forEach((m, k) => inlay.setMatrixAt(k, new THREE.Matrix4().makeRotationY(m.yaw).setPosition(m.x, 0.004, m.z)));

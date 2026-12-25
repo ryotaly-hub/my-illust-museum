@@ -103,7 +103,7 @@ async function start(context) {
   const slots = [...plan.slots.slice(0, count), layout.portrait]; // works と同じ順。最後がみっちゃんの紹介
   addAnnexes(plan.annexes);
   await loadFont([...works.map((w) => w.title), artist.note, ...Object.values(SIGNS)].join(''));
-  const hung = hangArtworks(works, slots, frame, env, layout.exposure);
+  const hung = hangArtworks(works, slots, frame, env);
   const inside = new THREE.Group();
   inside.add(group, hung.group, furnish(layout, plan, tour(layout, plan), frame, env, count));
   if (context.isContextLost()) return; // 読み込み中に失われた。エラーの画面を出したままにする

@@ -51,7 +51,7 @@ export function aimFrom(slot, pos, view) {
 // 解説とスティックでふさがる割合。style.css の .caption と .stick の大きさに合わせる
 export function freeView(width, height, fov) {
   const tall = width < height;
-  const right = tall ? 0 : Math.min(340, width * 0.4) + 24;
+  const right = tall ? 0 : Math.min(340, width * 0.4) + 40;
   // 幅に余裕がない画面では、絵の下のほうがスティックに少し重なってもよいことにして、絵を小さくしすぎない
   const left = tall ? 0 : Math.max(0, Math.min(150, width - right - height * 0.6));
   return { fov, aspect: width / height, left: left / width, right: right / width, top: tall ? 0.38 : 0, bottom: tall ? 0.2 : 0 };

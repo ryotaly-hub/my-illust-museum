@@ -25,19 +25,24 @@ def web(p):
 class Builder:
     """同じ質感の面を 1 つのオブジェクトにまとめる"""
 
-    def __init__(self, name, material):
+    def __init__(self, name, material, color=None):
+        """color … 頂点の色に掛ける '#rrggbb'（paint と travertine で効く）"""
         self.name, self.material = name, material
+        self.paint(color)
         self.bm = bmesh.new()
         self.uv = self.bm.loops.layers.uv.new('UVMap')
-        self.col = self.bm.loops.layers.color.new('Color')
+        self.col = self.bm.loops.layers.float_color.new('Color')
         self.rng = random.Random(name)
+
+    def paint(self, color):
+        self.tint = D.rgb(color) if color else (1, 1, 1)
 
     def quad(self, pts, uvs, shade=1.0, smooth=False):
         face = self.bm.faces.new([self.bm.verts.new(web(p)) for p in pts])
         face.smooth = smooth
         for loop, uv in zip(face.loops, uvs):
             loop[self.uv].uv = uv
-            loop[self.col] = (*shade, 1) if isinstance(shade, tuple) else (shade, shade, shade, 1)
+            loop[self.col] = (*shade, 1) if isinstance(shade, tuple) else (*(shade * c for c in self.tint), 1)
         return face
 
     def panels(self, origin, u, v, width, height, pu, pv, openings=(), joint=JOINT, first=(0, 0)):
@@ -140,7 +145,7 @@ def unwrap_for_light(obj):
     bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, scale_to_bounds=False)
     bpy.ops.uv.average_islands_scale()
-    bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=0.004)
+    bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=0.004, shape_method='AABB')   # ほかの方法は、同じ詰まり具合で 3 分以上かかる
     bpy.ops.object.mode_set(mode='OBJECT')
     obj.data.uv_layers['UVMap'].active_render = True
 
@@ -160,20 +165,26 @@ def openings_of(name):
     return out
 
 
-def room_shell(prefix, wall='travertine_wall', floor='travertine_floor', panel=(1.2, 0.8), roof=True, hole=None):
-    """部屋の内側の面。hole は床に空ける穴（水盤）"""
+def room_shell(prefix, floor='carpet', floor_color=None, roof=True, hole=None):
+    """部屋の内側の面。壁は下から、足元の線・色の壁・白っぽい帯。hole は床に空ける穴（水盤）"""
     openings, skylight = openings_of(prefix), D.SKYLIGHTS.get(prefix)
     x0, x1, z0, z1, top = D.ROOMS[prefix]
     x0, x1, z0, z1 = x0 + H, x1 - H, z0 + H, z1 - H
-    walls = Builder(f'{prefix}_walls', wall)
-    joint = JOINT if wall.startswith('travertine') else 0
+    walls = Builder(f'{prefix}_walls', 'paint')
+    look = D.WALLS[prefix]
+    edge = top - D.BAND if roof else top
 
     def side(key, origin, u, length, to_u):
         ops = []
         for a, b, lo, hi in openings.get(key, ()):
             ua, ub = sorted((to_u(a), to_u(b)))
             ops.append((ua, ub, lo, hi))
-        walls.panels(origin, u, Y, length, top, *panel, openings=ops, joint=joint)
+        side_name, accent = look.get('accent', (None, None))
+        for y0, y1, color in ((0, D.SKIRT, D.SKIRT_COLOR), (D.SKIRT, edge, accent if key == side_name else look['color']), (edge, top, D.BAND_COLOR)):
+            if y1 > y0:
+                walls.paint(color)
+                walls.panels(Vector(origin) + Y * y0, u, Y, length, y1 - y0, 99, 99, joint=0,
+                             openings=[(a, b, lo - y0, hi - y0) for a, b, lo, hi in ops if hi > y0])
 
     side('n', (x0, 0, z0), X, x1 - x0, lambda x: x - x0)
     side('s', (x1, 0, z1), -X, x1 - x0, lambda x: x1 - x)
@@ -181,9 +192,9 @@ def room_shell(prefix, wall='travertine_wall', floor='travertine_floor', panel=(
     side('e', (x1, 0, z0), Z, z1 - z0, lambda z: z - z0)
     walls.finish(probe=prefix, box=True)
 
-    ground = Builder(f'{prefix}_floor', floor)
+    ground = Builder(f'{prefix}_floor', floor, floor_color)
     holes = [(hole[0] - x0, hole[1] - x0, z1 - hole[3], z1 - hole[2])] if hole else []
-    ground.panels((x0, 0, z1), X, -Z, x1 - x0, z1 - z0, 1.2, 1.2, joint=0.003, openings=holes)
+    ground.panels((x0, 0, z1), X, -Z, x1 - x0, z1 - z0, 1.2, 1.2, joint=0.003 if floor.startswith('travertine') else 0, openings=holes)
     if hole:   # 水盤の内側の縁
         a, b, c, d = hole
         for origin, u, w in (((a, -0.3, c), X, b - a), ((b, -0.3, d), -X, b - a), ((a, -0.3, d), -Z, d - c), ((b, -0.3, c), Z, d - c)):
@@ -237,7 +248,7 @@ def door_lining(wood, axis, at, span, top, depth=D.WALL, lip=0.09, proud=0.02):
 def front_door():
     """正面の両開き扉（内側から見た面）。縦に溝を入れたオークと、長い真鍮の取っ手。
     オープニングの間は隠すので、ほかの木や真鍮とは別の物にする"""
-    wood, brass = Builder('front_door', 'oak'), Builder('front_handle', 'brass')
+    wood, brass = Builder('front_door', 'paint', D.OUTSIDE['door']), Builder('front_handle', 'brass')
     x0, x1 = D.FRONT_DOOR
     z = D.ENTRANCE[3] - H
     for a, b in ((x0 + 0.03, -0.004), (0.004, x1 - 0.03)):
@@ -320,9 +331,9 @@ def bench(leather, brass, rect):
 
 
 def courtyard():
-    room_shell('court', floor='travertine_wall', roof=False, hole=D.POOL)
+    room_shell('court', floor='travertine_wall', floor_color=D.OUTSIDE['path'], roof=False, hole=D.POOL)
     x0, x1, z0, z1 = D.PLANTER
-    planter = Builder('court_planter', 'travertine_wall')
+    planter = Builder('court_planter', 'travertine_wall', D.OUTSIDE['path'])
     planter.box((x0, -0.3, z0), (x1, 0.42, z1), 0.02)
     planter.finish(probe='court')
     px0, px1, pz0, pz1 = D.POOL
@@ -431,6 +442,40 @@ def sign(font_path, name='sign', size=0.42, at=(0, 3.72, D.ENTRANCE[2] + H + 0.0
     unwrap_for_light(obj)
 
 
+def spot_of(slot):
+    """絵を照らすスポットライトの位置と、絵へ向かう向き"""
+    top = D.ROOMS[slot['room']][4]
+    out = Vector((math.sin(slot['yaw']), 0, math.cos(slot['yaw'])))
+    at = Vector((slot['x'], top - 0.32, slot['z'])) + out * 1.7
+    return at, (Vector((slot['x'], 1.7, slot['z'])) - at).normalized()
+
+
+def spotlights():
+    """天井のレールと、絵に向けたスポットライト"""
+    for prefix, slots in (('', [*D.SLOTS, D.PORTRAIT]), ('annex_', D.ANNEX_SLOTS)):
+        metal, glow = Builder(f'{prefix}spots', 'dark_metal'), Builder(f'{prefix}spot_glow', 'lamp')
+        for s in slots:
+            top = D.ROOMS[s['room']][4]
+            at, d = spot_of(s)
+            along = Vector((abs(math.cos(s['yaw'])), 0, abs(math.sin(s['yaw']))))   # 壁に沿う向き
+            wide = Vector((0.018, 0, 0.018))
+            a, b = at - along * 1.0 - wide, at + along * 1.0 + wide
+            metal.box((a.x, top - 0.035, a.z), (b.x, top, b.z), 0)
+            metal.cylinder((at.x, top - 0.035, at.z), (0, -1, 0), 0.008, 0.25, 8)
+            metal.cylinder(at - d * 0.09, d, 0.05, 0.19, 16)
+            glow.cylinder(at + d * 0.0985, d, 0.042, 0.003, 16)
+        metal.finish(lightmap=False, probe='annex' if prefix else 'room1')
+        glow.finish(lightmap=False)
+
+
+def laylights():
+    """天窓を、光る乳白のガラスでふさぐ。直射日光は入れず、やわらかい明かりだけにする"""
+    for name, (x0, x1, z0, z1, rise) in D.SKYLIGHTS.items():
+        b = Builder('annex_laylight' if name == 'annex' else f'laylight_{name}', 'laylight')
+        b.panels((x0, D.ROOMS[name][4] + rise - 0.02, z0), X, Z, x1 - x0, z1 - z0, 99, 99, joint=0)
+        b.finish(lightmap=False, probe=name)
+
+
 def annex():
     """増築の 1 室。ブラウザで必要な数だけ東へ並べる。名前は annex_ で始める"""
     room_shell('annex')
@@ -450,9 +495,10 @@ def annex():
 
 
 def build(font_path=None):
-    for name in ('entrance', 'room1', 'room2', 'room3', 'room4', 'small'):
+    room_shell('entrance', floor='travertine_floor', floor_color='#8d8373')
+    for name in ('room1', 'room2', 'room3', 'room4', 'small'):
         room_shell(name)
-    room_shell('michan', wall='plaster', floor='oak_floor')
+    room_shell('michan', floor='oak_floor')
 
     wood, brass, metal = Builder('wood', 'oak'), Builder('brass', 'brass'), Builder('metal', 'dark_metal')
     leather, glass, reveal = Builder('leather', 'leather'), Builder('glass', 'glass'), Builder('reveal', 'plaster')
@@ -473,5 +519,7 @@ def build(font_path=None):
         b.finish()
     glass.finish(lightmap=False)
     sign(font_path)
+    spotlights()
+    laylights()
     courtyard()
     annex()

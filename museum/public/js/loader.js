@@ -129,7 +129,7 @@ function light(mesh, layout, textures, env, renderer, dx = 0) {
   const probe = env[surface.probe];
   material.envMap = probe.map;
   // 館名は真上の照明を照り返す。映り込みの画像には照明の強い光が入っていないので、その分を足す
-  material.envMapIntensity = probe.scale * (name === 'sign' ? 2.2 : 1);
+  material.envMapIntensity = probe.scale * ({ sign: 8, ext_sign: 3 }[name] ?? 1);
   const baked = layout.lightmaps[name];
   if (baked) {
     material.lightMap = textures.get(baked.file);

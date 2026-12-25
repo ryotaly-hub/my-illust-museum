@@ -1,5 +1,5 @@
-// 絵を額に入れて壁に掛ける。額・ライト・影は部屋ごとにまとめて描く（InstancedMesh）ので、絵が増えても描画回数はあまり増えない。
-// いる部屋だけ、細かい額と大きい画像を使う。離れた部屋は軽い額と小さい画像、見えないほど遠い部屋は何も描かない。
+// 絵を額に入れて壁に掛ける。額・影は部屋ごとにまとめて描く（InstancedMesh）ので、絵が増えても描画回数はあまり増えない。
+// いる部屋だけ大きい画像を使う。離れた部屋は小さい画像、見えないほど遠い部屋は何も描かない。
 
 import * as THREE from 'three';
 import { fitArtwork, fitPlate, frameParts, RAIL, MAT, EDGE, PLATE_H, PLATE_GAP } from './fit.js';
@@ -7,12 +7,13 @@ import { VISIBLE_STEPS } from './rooms.js';
 
 const PLATE_FONT = "'Plus Jakarta Sans', 'Noto Sans JP', sans-serif";
 const THUMB = 512;        // 離れた部屋の絵の、長い辺の画素
+const SPOT = 2.4;         // 額に当たるスポットライトの分。映り込みの画像には、絵のまわりの明るさが入っていない
 const NONE = 0;
 const SMALL = 1;
 const FULL = 2;
 
 // works … { title, image, width, height }。slots と同じ順
-export function hangArtworks(works, slots, frame, env, exposure) {
+export function hangArtworks(works, slots, frame, env) {
   const group = new THREE.Group();
   const rooms = new Map();
   const matBoard = new THREE.MeshBasicMaterial({ color: 0xf1ece2, toneMapped: false });
@@ -21,7 +22,7 @@ export function hangArtworks(works, slots, frame, env, exposure) {
   const items = works.map((work, i) => {
     const slot = slots[i];
     const probe = env[slot.room] ?? env.annex;
-    if (!rooms.has(slot.room)) rooms.set(slot.room, { probe, items: [], parts: { corner: [], edge: [], lamp: [], mat: [], shadow: [] } });
+    if (!rooms.has(slot.room)) rooms.set(slot.room, { probe, items: [], parts: { corner: [], edge: [], mat: [], shadow: [] } });
     const { parts, items: here } = rooms.get(slot.room);
 
     const { w, h } = fitArtwork(work.width, work.height, slot.maxW, slot.maxH);
@@ -43,7 +44,6 @@ export function hangArtworks(works, slots, frame, env, exposure) {
         parts.edge.push(at(e.x + Math.cos(e.rot) * step * k, e.y + Math.sin(e.rot) * step * k, 0, e.rot, step / EDGE, e.scale, e.scale));
       }
     }
-    parts.lamp.push(at(0, outerH / 2 + 0.1, 0, 0, 1, 1));
     parts.mat.push(at(0, 0, 0.012, 0, w + 2 * MAT + 0.04, h + 2 * MAT + 0.04));
     parts.shadow.push(at(0, -0.07, 0.003, 0, outerW + 0.5, outerH + 0.5));
 
@@ -55,23 +55,18 @@ export function hangArtworks(works, slots, frame, env, exposure) {
   for (const room of rooms.values()) {
     room.all = new THREE.Group();
     group.add(room.all);
-    const add = (name, matrices, material, geometry) => {
-      const source = frame.getObjectByName(name);
-      const mesh = new THREE.InstancedMesh(geometry ?? source.geometry, material ?? metal(source.material, room.probe), matrices.length);
+    const add = (matrices, material, geometry) => {
+      const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
       matrices.forEach((m, k) => mesh.setMatrixAt(k, m));
       room.all.add(mesh);
       return mesh;
     };
-    const gold = metal(frame.getObjectByName('corner').material, room.probe);
-    const glow = frame.getObjectByName('lamp_glow').material.clone();
-    glow.emissiveIntensity = 14 / exposure;
+    const wood = frame.getObjectByName('corner').material.clone();
+    Object.assign(wood, { envMap: room.probe.map, envMapIntensity: room.probe.scale * SPOT });
     const square = new THREE.PlaneGeometry(1, 1);
-    room.near = ['corner', 'edge'].map((name) => add(name, room.parts[name], gold));
-    room.far = ['corner', 'edge'].map((name) => add(`${name}_far`, room.parts[name], gold));
-    add('lamp', room.parts.lamp);
-    add('lamp_glow', room.parts.lamp, glow);
-    add(null, room.parts.mat, matBoard, square);
-    add(null, room.parts.shadow, shadow, square).renderOrder = 1;
+    for (const name of ['corner', 'edge']) add(room.parts[name], wood, frame.getObjectByName(name).geometry);
+    add(room.parts.mat, matBoard, square);
+    add(room.parts.shadow, shadow, square).renderOrder = 1;
   }
 
   return {
@@ -83,8 +78,6 @@ export function hangArtworks(works, slots, frame, env, exposure) {
       for (const [name, room] of rooms) {
         const n = steps.get(name) ?? Infinity;
         room.all.visible = n <= VISIBLE_STEPS;
-        room.near.forEach((m) => { m.visible = n === 0; });
-        room.far.forEach((m) => { m.visible = n !== 0; });
         for (const item of room.items) {
           const loading = setLevel(item, n === 0 ? FULL : n <= VISIBLE_STEPS ? SMALL : NONE);
           if (n <= 1) soon.push(loading);
@@ -93,13 +86,6 @@ export function hangArtworks(works, slots, frame, env, exposure) {
       await Promise.all(soon);
     },
   };
-}
-
-function metal(source, probe) {
-  const material = source.clone();
-  Object.assign(material, { envMap: probe.map, envMapIntensity: probe.scale });
-  if (material.roughnessMap) material.aoMap = material.roughnessMap; // 赤の成分に、彫りのくぼみの暗さが入っている
-  return material;
 }
 
 function setLevel(item, level) {
@@ -188,7 +174,7 @@ export function loadFont(text) {
   ]);
 }
 
-// 題名を彫った真鍮のパネル
+// 題名を刷った、生成りの札
 export function titlePlate(title, maxW, env) {
   const SCALE = 1024; // 1m あたりの画素
   const canvas = document.createElement('canvas');
@@ -198,36 +184,21 @@ export function titlePlate(title, maxW, env) {
   const W = canvas.width = Math.round(w * SCALE);
   const H = canvas.height = Math.round(PLATE_H * SCALE);
 
-  const brass = g.createLinearGradient(0, 0, W * 0.25, H);
-  [[0, '#f0d08c'], [0.45, '#e2bb6c'], [1, '#cfa355']].forEach(([k, color]) => brass.addColorStop(k, color));
-  g.fillStyle = brass;
+  g.fillStyle = '#efe8da';
   g.fillRect(0, 0, W, H);
-  const line = (inset, width, color) => {
-    g.strokeStyle = color;
-    g.lineWidth = width;
-    g.strokeRect(inset, inset, W - 2 * inset, H - 2 * inset);
-  };
-  line(2, 5, '#8a6428');   // ふち
-  line(6, 3, '#fbe6b4');
-  line(15, 2, '#94702f');  // 内側の細い線
-  for (const x of [34, W - 34]) { // 左右の留めねじ
-    g.fillStyle = '#7d5a22';
-    g.beginPath(); g.arc(x, H / 2, 8, 0, 7); g.fill();
-    g.fillStyle = '#f2d798';
-    g.beginPath(); g.arc(x - 1, H / 2 - 1.5, 6, 0, 7); g.fill();
-  }
+  g.strokeStyle = '#cfc4b0'; // 厚みのある紙のふち
+  g.lineWidth = 5;
+  g.strokeRect(2, 2, W - 4, H - 4);
   g.font = `700 ${font * SCALE}px ${PLATE_FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillStyle = 'rgba(255, 240, 200, .8)'; // 彫った字の下側の照り
-  g.fillText(text, W / 2, H / 2 + 4);
-  g.fillStyle = '#2e1f0a';
+  g.fillStyle = '#2b2622';
   g.fillText(text, W / 2, H / 2 + 2);
 
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
-  return plane(w, PLATE_H, new THREE.MeshStandardMaterial({ map, metalness: 1, roughness: 0.38, envMap: env.map, envMapIntensity: env.scale }), 0.014);
+  return plane(w, PLATE_H, new THREE.MeshStandardMaterial({ map, roughness: 0.8, envMap: env.map, envMapIntensity: env.scale * SPOT * 2 }), 0.014);
 }
 
 function plane(w, h, material, z) {

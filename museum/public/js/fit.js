@@ -1,10 +1,10 @@
 // 絵と額の寸法。3D の部品に依存しない。単位はメートル。
 // RAIL・CORNER・EDGE は museum/blender/dims.py の額の寸法と同じ値にする。
 
-export const RAIL = 0.16;   // 額の幅
+export const RAIL = 0.05;   // 額の幅
 export const MAT = 0.06;    // 絵と額の間の余白（マット）
-export const CORNER = 0.224; // 額の角の部品の 1 辺
-export const EDGE = 0.192;   // 額の辺の部品の長さ（くり返して並べる）
+export const CORNER = 0.05; // 額の角の部品の 1 辺
+export const EDGE = 0.3;   // 額の辺の部品の長さ（くり返して並べる）
 
 // 額を含む外寸が maxW × maxH に収まる、いちばん大きい絵の寸法
 export function fitArtwork(pxW, pxH, maxW, maxH) {

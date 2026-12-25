@@ -1038,169 +1038,169 @@
  "lightmaps": {
   "annex_ceiling": {
    "file": "light_annex_ceiling.webp",
-   "scale": 3.33682
+   "scale": 3.03057
   },
   "annex_floor": {
    "file": "light_annex_floor.webp",
-   "scale": 3.84676
+   "scale": 1.11828
   },
   "annex_metal": {
    "file": "light_annex_metal.webp",
-   "scale": 4.58632
+   "scale": 4.59779
   },
   "annex_plug": {
    "file": "light_annex_plug.webp",
-   "scale": 4.582
+   "scale": 4.24189
   },
   "annex_walls": {
    "file": "light_annex_walls.webp",
-   "scale": 3.41517
+   "scale": 2.04117
   },
   "annex_wood": {
    "file": "light_annex_wood.webp",
-   "scale": 4.70153
+   "scale": 4.20223
   },
   "brass": {
    "file": "light_brass.webp",
-   "scale": 1.97974
+   "scale": 1.78568
   },
   "court_floor": {
    "file": "light_court_floor.webp",
-   "scale": 4.99868
+   "scale": 3.25765
   },
   "court_planter": {
    "file": "light_court_planter.webp",
-   "scale": 3.40849
+   "scale": 3.16224
   },
   "court_walls": {
    "file": "light_court_walls.webp",
-   "scale": 4.36551
+   "scale": 3.06778
   },
   "court_water": {
    "file": "light_court_water.webp",
-   "scale": 3.78155
+   "scale": 3.19053
   },
   "entrance_ceiling": {
    "file": "light_entrance_ceiling.webp",
-   "scale": 3.58054
+   "scale": 3.75556
   },
   "entrance_floor": {
    "file": "light_entrance_floor.webp",
-   "scale": 4.53374
+   "scale": 1.2281
   },
   "entrance_walls": {
    "file": "light_entrance_walls.webp",
-   "scale": 3.70671
+   "scale": 2.55047
   },
   "front_door": {
    "file": "light_front_door.webp",
-   "scale": 2.13855
+   "scale": 2.1409
   },
   "front_handle": {
    "file": "light_front_handle.webp",
-   "scale": 0.65367
+   "scale": 0.56862
   },
   "leather": {
    "file": "light_leather.webp",
-   "scale": 0.72817
+   "scale": 0.84899
   },
   "metal": {
    "file": "light_metal.webp",
-   "scale": 4.25504
+   "scale": 4.19457
   },
   "michan_ceiling": {
    "file": "light_michan_ceiling.webp",
-   "scale": 0.81157
+   "scale": 0.37065
   },
   "michan_floor": {
    "file": "light_michan_floor.webp",
-   "scale": 3.8467
+   "scale": 1.35101
   },
   "michan_walls": {
    "file": "light_michan_walls.webp",
-   "scale": 2.30293
+   "scale": 3.27831
   },
   "pens": {
    "file": "light_pens.webp",
-   "scale": 1.99509
+   "scale": 1.3175
   },
   "reveal": {
    "file": "light_reveal.webp",
-   "scale": 3.29897
+   "scale": 2.7339
   },
   "room1_ceiling": {
    "file": "light_room1_ceiling.webp",
-   "scale": 3.3346
+   "scale": 2.96682
   },
   "room1_floor": {
    "file": "light_room1_floor.webp",
-   "scale": 3.7268
+   "scale": 3.31868
   },
   "room1_walls": {
    "file": "light_room1_walls.webp",
-   "scale": 3.33732
+   "scale": 2.107
   },
   "room2_ceiling": {
    "file": "light_room2_ceiling.webp",
-   "scale": 3.50297
+   "scale": 3.86696
   },
   "room2_floor": {
    "file": "light_room2_floor.webp",
-   "scale": 3.2569
+   "scale": 3.28351
   },
   "room2_walls": {
    "file": "light_room2_walls.webp",
-   "scale": 3.17405
+   "scale": 2.07233
   },
   "room3_ceiling": {
    "file": "light_room3_ceiling.webp",
-   "scale": 3.29214
+   "scale": 2.98022
   },
   "room3_floor": {
    "file": "light_room3_floor.webp",
-   "scale": 3.14927
+   "scale": 0.92929
   },
   "room3_walls": {
    "file": "light_room3_walls.webp",
-   "scale": 2.61883
+   "scale": 2.04709
   },
   "room4_ceiling": {
    "file": "light_room4_ceiling.webp",
-   "scale": 3.34142
+   "scale": 3.86973
   },
   "room4_floor": {
    "file": "light_room4_floor.webp",
-   "scale": 0.86103
+   "scale": 1.11982
   },
   "room4_walls": {
    "file": "light_room4_walls.webp",
-   "scale": 2.99927
+   "scale": 2.05079
   },
   "sign": {
    "file": "light_sign.webp",
-   "scale": 1.78503
+   "scale": 2.0188
   },
   "small_ceiling": {
    "file": "light_small_ceiling.webp",
-   "scale": 3.47155
+   "scale": 3.74298
   },
   "small_floor": {
    "file": "light_small_floor.webp",
-   "scale": 3.98152
+   "scale": 1.11915
   },
   "small_walls": {
    "file": "light_small_walls.webp",
-   "scale": 2.99061
+   "scale": 2.47912
   },
   "wood": {
    "file": "light_wood.webp",
-   "scale": 3.47274
+   "scale": 2.63129
   }
  },
  "probes": {
   "entrance": {
    "file": "probe_entrance.webp",
-   "scale": 2.54009,
+   "scale": 2.02145,
    "position": [
     0.0,
     1.6,
@@ -1221,7 +1221,7 @@
   },
   "room1": {
    "file": "probe_room1.webp",
-   "scale": 2.36651,
+   "scale": 2.02474,
    "position": [
     -4.0,
     1.6,
@@ -1242,7 +1242,7 @@
   },
   "room2": {
    "file": "probe_room2.webp",
-   "scale": 2.49529,
+   "scale": 2.0225,
    "position": [
     -8.5,
     1.6,
@@ -1263,7 +1263,7 @@
   },
   "room3": {
    "file": "probe_room3.webp",
-   "scale": 2.18903,
+   "scale": 2.02291,
    "position": [
     3.0,
     1.6,
@@ -1284,7 +1284,7 @@
   },
   "room4": {
    "file": "probe_room4.webp",
-   "scale": 2.42318,
+   "scale": 2.02201,
    "position": [
     7.5,
     1.6,
@@ -1305,7 +1305,7 @@
   },
   "court": {
    "file": "probe_court.webp",
-   "scale": 3.18756,
+   "scale": 2.12713,
    "position": [
     -0.5,
     1.6,
@@ -1326,7 +1326,7 @@
   },
   "small": {
    "file": "probe_small.webp",
-   "scale": 2.14395,
+   "scale": 2.03265,
    "position": [
     7.5,
     1.6,
@@ -1347,7 +1347,7 @@
   },
   "michan": {
    "file": "probe_michan.webp",
-   "scale": 1.72954,
+   "scale": 0.92007,
    "position": [
     -7.0,
     1.6,
@@ -1368,7 +1368,7 @@
   },
   "annex": {
    "file": "probe_annex.webp",
-   "scale": 2.1229,
+   "scale": 2.01858,
    "position": [
     17.0,
     1.6,
@@ -1399,12 +1399,27 @@
    "box": true,
    "vertex": false
   },
+  "annex_laylight": {
+   "probe": "annex",
+   "box": false,
+   "vertex": false
+  },
   "annex_metal": {
    "probe": "annex",
    "box": false,
    "vertex": false
   },
   "annex_plug": {
+   "probe": "annex",
+   "box": false,
+   "vertex": false
+  },
+  "annex_spot_glow": {
+   "probe": "room1",
+   "box": false,
+   "vertex": false
+  },
+  "annex_spots": {
    "probe": "annex",
    "box": false,
    "vertex": false
@@ -1471,6 +1486,36 @@
   },
   "glass": {
    "probe": "room1",
+   "box": false,
+   "vertex": false
+  },
+  "laylight_entrance": {
+   "probe": "entrance",
+   "box": false,
+   "vertex": false
+  },
+  "laylight_room1": {
+   "probe": "room1",
+   "box": false,
+   "vertex": false
+  },
+  "laylight_room2": {
+   "probe": "room2",
+   "box": false,
+   "vertex": false
+  },
+  "laylight_room3": {
+   "probe": "room3",
+   "box": false,
+   "vertex": false
+  },
+  "laylight_room4": {
+   "probe": "room4",
+   "box": false,
+   "vertex": false
+  },
+  "laylight_small": {
+   "probe": "small",
    "box": false,
    "vertex": false
   },
@@ -1599,6 +1644,16 @@
    "box": true,
    "vertex": false
   },
+  "spot_glow": {
+   "probe": "room1",
+   "box": false,
+   "vertex": false
+  },
+  "spots": {
+   "probe": "room1",
+   "box": false,
+   "vertex": false
+  },
   "wood": {
    "probe": "entrance",
    "box": false,
@@ -1607,5 +1662,5 @@
  },
  "fov": 60,
  "exposure": 1.2745606273192622,
- "vertexLight": 0.75539
+ "vertexLight": 0.72723
 }

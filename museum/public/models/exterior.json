@@ -8,7 +8,7 @@
  "probes": {
   "yard": {
    "file": "probe_yard.webp",
-   "scale": 2.40123,
+   "scale": 2.40092,
    "position": [
     0.0,
     1.6,
@@ -38,27 +38,27 @@
  "lightmaps": {
   "ext_curb": {
    "file": "light_ext_curb.webp",
-   "scale": 1.6817
+   "scale": 1.604
   },
   "ext_door_l": {
    "file": "light_ext_door_l.webp",
-   "scale": 1.87294
+   "scale": 1.39266
   },
   "ext_door_r": {
    "file": "light_ext_door_r.webp",
-   "scale": 2.01197
+   "scale": 1.55367
   },
   "ext_ground": {
    "file": "light_ext_ground.webp",
-   "scale": 2.05753
+   "scale": 1.48682
   },
   "ext_handle_l": {
    "file": "light_ext_handle_l.webp",
-   "scale": 1.90464
+   "scale": 1.58008
   },
   "ext_handle_r": {
    "file": "light_ext_handle_r.webp",
-   "scale": 1.91074
+   "scale": 1.56172
   },
   "ext_lamps": {
    "file": "light_ext_lamps.webp",
@@ -66,30 +66,30 @@
   },
   "ext_metal": {
    "file": "light_ext_metal.webp",
-   "scale": 1.90669
+   "scale": 1.36589
   },
   "ext_path": {
    "file": "light_ext_path.webp",
-   "scale": 1.9692
+   "scale": 1.74889
   },
   "ext_sign": {
    "file": "light_ext_sign.webp",
-   "scale": 2.14354
+   "scale": 1.68807
   },
   "ext_walls": {
    "file": "light_ext_walls.webp",
-   "scale": 1.80749
+   "scale": 1.376
   },
   "ext_water": {
    "file": "light_ext_water.webp",
-   "scale": 1.73688
+   "scale": 1.45956
   },
   "ext_wood": {
    "file": "light_ext_wood.webp",
-   "scale": 1.93807
+   "scale": 1.50844
   }
  },
- "vertexLight": 0.34558,
+ "vertexLight": 0.3403,
  "surfaces": {
   "ext_bark": {
    "probe": "yard",

@@ -86,11 +86,13 @@ assets/               画像などの素材（中身は git 管理外）
   1. 初回だけ `bash museum/blender/fetch-textures.sh`（素材の出どころは `museum/blender/SOURCES.md`）
   2. `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P museum/blender/build.py -- --out museum/public/models --quality final`
   - `--quality draft` は確認用で 2〜4 分、`final` は 10 分前後。`--only building|frame|exterior` でその部分だけ、`--bake 名前,名前` でその物だけ焼き直す。`--reference docs/reference` で見本画像も描く。
+  - `final` は 1 つずつ動かす。同時に動かすと GPU のメモリが足りずに止まる。
   - 出力（`museum/public/models/`）は手で直さない。
 - **間取り**: 玄関 → 第1〜第4展示室（中庭のまわりに、同じ部屋を 90 度ずつ回して並べる）→ 小展示室 → 玄関。玄関の左がみっちゃんの間。寸法・扉・絵の位置・当たり判定はすべて `dims.py` にあり、`layout.json` でブラウザへ渡る。寸法だけ直して確かめるなら `--only layout`。
 - **絵の数で部屋が開く**（`rooms.js` の `planRooms`）。第1〜第4 は 6 点ずつ、小展示室 4 点、29 点目からは増築 1 室につき 8 点。増築は 1 室だけ焼いてあり（名前が `annex_` で始まる物）、`loader.js` が必要な数だけ並べる。閉じた部屋の柵・床の順路の印・玄関のパネルは `furnish.js`。
-- **重さの抑え方**（`artworks.js` の `focus`）: いる部屋だけ細かい額と大きい画像、扉 3 つ以内の部屋は軽い額（`corner_far`・`edge_far`）と小さい画像、それより遠い部屋は描かない。
+- **重さの抑え方**（`artworks.js` の `focus`）: いる部屋だけ大きい画像、扉 3 つ以内の部屋は小さい画像、それより遠い部屋は描かない。
 - **木と生け垣**（`*_trees.glb`）は光を頂点の色に焼き付け、質感を持たない。`layout.json` の `surfaces` に `vertex` の印が付く。
+- **壁の色**は `dims.py` の `WALLS`（部屋ごと。`accent` で 1 面だけ別の色）と `OUTSIDE`（外観）。塗り壁の質感 `paint` は白で、色は頂点の色として掛けている。色を変えたら書き出し直す（照り返しの色も変わるため）。
 - **光は焼き付けてある**。ブラウザには光源がない。壁や天窓を動かしたら書き出し直す。絵と額はブラウザ側（`artworks.js`）で飾るので、絵の追加では書き出し直さなくてよい。
 - 額の寸法 `RAIL`・`CORNER`・`EDGE` は `dims.py` と `museum/public/js/fit.js` の両方にある（ずれるとテストが失敗する）。
 - `loader.js` の `patch` と `main.js` の `tonemapping` は Three.js の内部のシェーダーを一部書き換えている。three を上げたら見た目を確認する。

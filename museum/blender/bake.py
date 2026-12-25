@@ -25,7 +25,7 @@ SOFT = (1.0, 0.90, 0.78)   # 木の床の照り返しで部屋ごと橙になる
 def light_size(name, final):
     # 部屋が多いので、iPhone のメモリに収まるよう壁と床で 1024 にする
     size = 2048 if name in LARGE else 256 if name in SMALL else 1024 if name == 'wood' or name.endswith(('_walls', '_floor')) else 512
-    return size if final else max(128, size // 4)
+    return size if final else max(128, size // 2)
 
 
 def setup(final):
@@ -79,11 +79,17 @@ def lights():
 
     lamp('sun', 'SUN', (0, 20, 0), 11, (1.0, 0.92, 0.80), aim=D.SUN_DIR, angle=math.radians(0.9))
     for s in [*D.SLOTS, *D.ANNEX_SLOTS, D.PORTRAIT]:
-        x, z = s['x'], s['z']
-        n = Vector((math.sin(s['yaw']), 0, math.cos(s['yaw'])))
-        at = Vector((x, min(4.3, D.ROOMS[s['room']][4] - 0.12), z)) + n * 1.7
-        lamp(f"art_{s['id']}", 'SPOT', at, 260, WARM, aim=Vector((x, 1.75, z)) - at,
-             spot_size=math.radians(58), spot_blend=1.0, shadow_soft_size=0.12)
+        at, d = building.spot_of(s)
+        lamp(f"art_{s['id']}", 'SPOT', at + d * 0.2, 400, WARM, aim=d, spot_size=math.radians(84), spot_blend=1.0, shadow_soft_size=0.05)
+    # 部屋全体にまわる、やわらかい明かり。上と下から同じように当てて、壁に境目を作らない
+    for name, (x0, x1, z0, z1, top) in D.ROOMS.items():
+        if name in ('court', 'michan'):
+            continue
+        w, d = x1 - x0 - 0.4, z1 - z0 - 0.4
+        for y, way, power in ((top - 0.03, -1, 2.2), (0.03, 1, 1.6)):
+            fill = lamp(f'fill_{name}', 'AREA', ((x0 + x1) / 2, y, (z0 + z1) / 2), power * w * d, SOFT, aim=(0, way, 0.0001),
+                        shape='RECTANGLE', size=w, size_y=d)
+            fill.visible_camera = fill.visible_glossy = False
     # 玄関：壁を洗う光と、館名を照らす光
     x0, x1, z0, z1, top = D.ENTRANCE
     for x, aim in ((x0 + 0.75, (-0.45, -3, 0)), (x1 - 0.75, (0.45, -3, 0))):

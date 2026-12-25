@@ -11,6 +11,7 @@ export async function openChrome(args = []) {
   const dir = await mkdtemp(join(tmpdir(), 'museum-chrome-'));
   const child = spawn(CHROME, ['--headless=new', `--user-data-dir=${dir}`, '--no-first-run', '--hide-scrollbars',
     '--remote-debugging-port=0', ...args, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  process.once('exit', () => child.kill()); // 途中で失敗しても、GPU を使い続ける Chrome を残さない
   const port = await new Promise((resolve, reject) => {
     let log = '';
     child.stderr.on('data', (d) => {
@@ -73,6 +74,7 @@ export async function openChrome(args = []) {
 // serve.mjs を起動して URL を返す
 export async function serve(blocked = '') {
   const child = spawn(process.execPath, [new URL('serve.mjs', import.meta.url).pathname, blocked], { stdio: ['ignore', 'pipe', 'inherit'] });
+  process.once('exit', () => child.kill());
   const url = await new Promise((resolve) => child.stdout.once('data', (d) => resolve(String(d).trim())));
   return { url, close: () => child.kill() };
 }

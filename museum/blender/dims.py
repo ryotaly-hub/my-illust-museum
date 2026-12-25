@@ -14,9 +14,9 @@ WALL = 0.3
 H = WALL / 2
 
 # 額の寸法。museum/public/js/fit.js と同じ値にする
-RAIL = 0.16      # 額の幅
-CORNER = 0.224   # 角の部品の 1 辺
-EDGE = 0.192     # 辺の部品の長さ
+RAIL = 0.05      # 額の幅
+CORNER = 0.05    # 角の部品の 1 辺
+EDGE = 0.3       # 辺の部品の長さ
 
 C = (-0.5, -17.5)  # 中庭の中心
 
@@ -50,6 +50,29 @@ ROOMS = {
 }
 
 DOOR_H = 3.0
+
+# 壁の色。部屋ごとに変え、突き当たりの 1 面だけ別の色にする部屋もある（accent は北 n・南 s・西 w・東 e の壁）
+RED = '#7f3230'
+WALLS = {
+    'entrance': dict(color='#5b554b', accent=('n', RED)),
+    'room1': dict(color='#72867c'),
+    'room2': dict(color='#57534a', accent=('n', RED)),
+    'room3': dict(color='#435767'),
+    'room4': dict(color='#7f5747'),
+    'small': dict(color='#98835a'),
+    'michan': dict(color='#a08780'),
+    'annex': dict(color='#72867c'),
+    'court': dict(color='#a58d70'),
+}
+BAND, BAND_COLOR = 0.45, '#cdc6b8'       # 壁の上に回す、白っぽい帯の高さ
+SKIRT, SKIRT_COLOR = 0.05, '#2a2622'     # 壁の足元の、濃い線の高さ
+OUTSIDE = dict(mass='#4d4942', wing='#626d5c', back='#8a5440', garden='#a88c64', door='#7d2c25', path='#a89e8e', curb='#5b554b')
+
+
+def rgb(code):
+    """'#rrggbb' を、光の計算に使うリニアの値にする"""
+    v = [int(code[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    return tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in v)
 
 
 def _door(id, a, b, axis, at, u0, u1):

@@ -13,15 +13,19 @@ def facade(font_path):
     x0, x1, front, top = D.MASS
     p0, p1, ph = D.PORTAL
     a, b, near = D.YARD
-    walls = Builder('ext_walls', 'travertine_wall')
-    walls.panels((x0, 0, front), X, Y, x1 - x0, top, *STONE, openings=[(p0 - x0, p1 - x0, 0, ph)])
-    walls.panels((x0, 0, H), Z, Y, front - H, top, *STONE)          # 塊の左右
-    walls.panels((x1, 0, front), -Z, Y, front - H, top, *STONE)
-    walls.panels((a, 0, H), X, Y, x0 - a, D.WING_H, *STONE)         # 左右に伸びる壁
-    walls.panels((x1, 0, H), X, Y, b - x1, D.WING_H, *STONE)
-    walls.panels((a, 0, near), -Z, Y, near - H, D.GARDEN_H, *STONE)  # 前庭を囲む塀
-    walls.panels((b, 0, H), Z, Y, near - H, D.GARDEN_H, *STONE)
-    walls.panels((a, 3.6, D.ENTRANCE[2]), X, Y, b - a, 2.5, *STONE)  # 奥の展示室
+    walls = Builder('ext_walls', 'paint', D.OUTSIDE['mass'])
+    flat = dict(joint=0)
+    walls.panels((x0, 0, front), X, Y, x1 - x0, top, *STONE, **flat, openings=[(p0 - x0, p1 - x0, 0, ph)])
+    walls.panels((x0, 0, H), Z, Y, front - H, top, *STONE, **flat)          # 塊の左右
+    walls.panels((x1, 0, front), -Z, Y, front - H, top, *STONE, **flat)
+    walls.paint(D.OUTSIDE['wing'])
+    walls.panels((a, 0, H), X, Y, x0 - a, D.WING_H, *STONE, **flat)         # 左右に伸びる壁
+    walls.panels((x1, 0, H), X, Y, b - x1, D.WING_H, *STONE, **flat)
+    walls.paint(D.OUTSIDE['garden'])
+    walls.panels((a, 0, near), -Z, Y, near - H, D.GARDEN_H, *STONE, **flat)  # 前庭を囲む塀
+    walls.panels((b, 0, H), Z, Y, near - H, D.GARDEN_H, *STONE, **flat)
+    walls.paint(D.OUTSIDE['back'])
+    walls.panels((a, 3.6, D.ENTRANCE[2]), X, Y, b - a, 2.5, *STONE, **flat)  # 奥の展示室
     walls.finish(probe='yard')
 
     wood, metal, lamp = Builder('ext_wood', 'oak'), Builder('ext_metal', 'dark_metal'), Builder('ext_lamps', 'lamp')
@@ -57,7 +61,7 @@ def facade(font_path):
     door_lining(wood, 'x', 0, (D.FRONT_DOOR[0] + 0.004, D.FRONT_DOOR[1] - 0.004), D.DOOR_H - 0.004, lip=0.094, proud=0.05)
     for builder in (wood, metal, lamp):
         builder.finish(probe='yard')
-    sign(font_path, 'ext_sign', 0.60, (0, 5.25, front + 0.045), 'yard', bevel=0, material='dark_metal')
+    sign(font_path, 'ext_sign', 0.60, (0, 5.25, front + 0.045), 'yard', bevel=0)
 
 
 def doors():
@@ -65,7 +69,7 @@ def doors():
     edge = D.FRONT_DOOR[1] - 0.034
     for side, name in ((-1, 'l'), (1, 'r')):
         hinge = side * edge
-        wood, brass = Builder(f'ext_door_{name}', 'oak'), Builder(f'ext_handle_{name}', 'brass')
+        wood, brass = Builder(f'ext_door_{name}', 'paint', D.OUTSIDE['door']), Builder(f'ext_handle_{name}', 'brass')
         lo, hi = sorted((hinge, side * 0.004))
         wood.box((lo, 0.01, 0.012), (hi, D.DOOR_H - 0.04, 0.058), 0, 'y')
         n = 8
@@ -87,14 +91,14 @@ def yard():
     a, b, near = D.YARD
     front = D.MASS[2]
     apron = front + 1.6
-    path = Builder('ext_path', 'travertine_wall')
+    path = Builder('ext_path', 'travertine_wall', D.OUTSIDE['path'])
     path.panels((D.PORTAL[0], 0, front), X, -Z, D.PORTAL[1] - D.PORTAL[0], front, 1.2, 1.2)
     path.panels((D.MASS[0], 0, apron), X, -Z, D.MASS[1] - D.MASS[0], apron - front, 1.2, 1.2)
     path.panels((-D.PATH, 0, near), X, -Z, 2 * D.PATH, near - apron, 1.2, 1.2)
     path.finish(probe='yard', box=True)
 
     x0, x1, z0, z1 = D.BASIN
-    curb, water = Builder('ext_curb', 'travertine_wall'), Builder('ext_water', 'water')
+    curb, water = Builder('ext_curb', 'travertine_wall', D.OUTSIDE['curb']), Builder('ext_water', 'water')
     e = 0.22
     holes = [(-D.PATH - a, D.PATH - a, 0, near - H), (D.MASS[0] - a, D.MASS[1] - a, near - apron, near - H)]
     for s in (-1, 1):
