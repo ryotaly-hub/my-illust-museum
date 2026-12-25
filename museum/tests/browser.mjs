@@ -172,6 +172,36 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 240000 }, async (t) 
       assert.equal(await drawing(), false);
       assert.deepEqual(c.errors, []);
     })),
+    t.test('音声ガイドを聞ける。字幕が出て、もう一度押すか、次の絵へ行くと止まる。日本語の声がなければボタンは出ない', () => withChrome([], async (c) => {
+      const voices = (list) => c.send('Page.addScriptToEvaluateOnNewDocument', { source: `
+        window.said = []; window.cancels = 0;
+        Object.defineProperty(window, 'speechSynthesis', { value: Object.assign(new EventTarget(), { getVoices: () => ${JSON.stringify(list)}, speak(u) { said.push(u.text); }, cancel() { cancels++; } }) });
+        window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };` });
+      const look = () => c.evaluate(`['guide', 'guide-line'].map((id) => document.getElementById(id).textContent).concat(document.getElementById('guide').hidden, cancels)`);
+      await voices([{ name: 'Kyoko', lang: 'ja-JP', localService: true }]);
+      for (const [width, height] of [[1000, 563], [390, 664], [667, 375], [320, 568]]) {
+        await c.open(`${normal.url}?view=art`, { width, height, mobile: width < 1000 });
+        assert.ok(await until(async () => await captionTitle(c) === 'しあわせサイクリング', 4000));
+        assert.deepEqual(await look(), ['聞く', '', false, 0]);
+        await c.evaluate('document.getElementById("guide").click()');
+        const [label, line] = await look();
+        assert.deepEqual([label, line], ['止める', '音声ガイド、1番。「しあわせサイクリング」。2024年5月3日の作品です。']);
+        const [cap, sub, stick, map] = await c.evaluate(`['#caption', '#guide-line', '#stick', '#map-open'].map((s) => document.querySelector(s).getBoundingClientRect().toJSON())`);
+        const apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+        assert.ok([cap, stick, map].every((r) => apart(r, sub)) && sub.left >= 0 && sub.right <= width && sub.bottom <= height, `${width}×${height} 字幕が重なる ${JSON.stringify([cap, sub, stick, map])}`);
+      }
+      assert.ok((await c.evaluate('said')).includes('行き先は決めていません。'));
+      await c.evaluate('document.getElementById("guide").click()');
+      assert.deepEqual(await look(), ['聞く', '', false, 1]);
+      await c.evaluate('document.getElementById("guide").click(); document.getElementById("next").click()');
+      assert.ok(await until(async () => await captionTitle(c) === 'キリンのティータイム', 12000));
+      assert.deepEqual(await look(), ['聞く', '', false, 2]);
+      await voices([{ name: 'Samantha', lang: 'en-US', localService: true }]);
+      await c.open(`${normal.url}?view=art`);
+      assert.ok(await until(async () => await captionTitle(c) === 'しあわせサイクリング', 4000));
+      assert.equal((await look())[2], true);
+      assert.deepEqual(c.errors, []);
+    })),
     t.test('床を押すとそこまで歩き、なぞっただけでは歩かない', () => withChrome([], async (c) => {
       await c.open(`${normal.url}?view=entrance&perf`, { width: 1000, height: 563 });
       await sleep(700);

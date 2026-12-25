@@ -113,6 +113,13 @@ html:not([data-state="ready"]) :is(.stick, .hint, .map-open, .caption) { visibil
 .caption-text h3 { margin: 0 0 .1rem; font-size: .78rem; font-weight: 700; letter-spacing: -.02em; color: #7a5a24; }
 .caption-text p { margin: 0 0 .9rem; font-size: .95rem; white-space: pre-line; overflow-wrap: anywhere; }
 .caption-text p:last-child { margin-bottom: 0; }
+/* 音声ガイド。解説の右上のボタンと、読んでいる文の字幕 */
+.caption .guide { position: absolute; top: 11px; right: 11px; z-index: 1; flex: none; width: 46px; height: 46px; padding: 0; border-radius: 50%; background: #fdfbf6; font-size: .78rem; letter-spacing: 0; }
+.caption .guide.on { background: #5d451c; border-color: #5d451c; color: #fff; }
+.caption .guide[hidden] { display: none; }
+.guide:not([hidden]) ~ .caption-scroll h2 { padding: 0 36px; font-size: 1.1rem; text-wrap: balance; word-break: auto-phrase; }
+.guide-line { position: fixed; left: calc(160px + env(safe-area-inset-left)); right: calc(min(340px, 40vw) + 32px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); box-sizing: border-box; width: fit-content; max-width: 34em; margin: 0 auto; padding: .5em 1.1em; border-radius: 4px; background: rgba(30, 24, 17, .82); color: #fff; font-size: .95rem; line-height: 1.6; text-align: center; text-wrap: balance; word-break: auto-phrase; pointer-events: none; } /* スティックと解説の間 */
+.guide-line:empty { display: none; }
 .caption-buttons { display: flex; flex-wrap: wrap; gap: .4rem; }
 .about :is(.caption-buttons, .rose-message) { display: none; }
 .caption button, .zoom button { font: inherit; font-size: .85rem; font-weight: 700; min-height: 44px; padding: 0 .8em; border: 1px solid #c9b896; border-radius: 3px; background: none; color: #5d451c; white-space: nowrap; cursor: pointer; }
@@ -120,12 +127,13 @@ html:not([data-state="ready"]) :is(.stick, .hint, .map-open, .caption) { visibil
 .caption .give { background: #a3202f; border-color: #a3202f; color: #fff; }
 .caption .give:hover:enabled { background: #86182a; }
 .caption .give:disabled { opacity: 1; background: none; color: #a3202f; }
-.caption button:not(.give):hover:enabled, .zoom button:hover:enabled { background: #f1e8d6; }
+.caption button:not(.give, .on):hover:enabled, .zoom button:hover:enabled { background: #f1e8d6; }
 .caption button:disabled, .zoom button:disabled { opacity: .35; cursor: default; }
 .caption :focus-visible, .zoom :focus-visible { outline: 3px solid #8f6b32; outline-offset: 2px; }
 
 @media (max-aspect-ratio: 1/1) {
   .map-open { left: auto; top: auto; right: calc(16px + env(safe-area-inset-right)); bottom: calc(28px + env(safe-area-inset-bottom)); } /* 上は解説が使う */
+  .guide-line { left: 8px; right: 8px; bottom: calc(160px + env(safe-area-inset-bottom)); } /* スティックの上 */
   .caption { --edge: 8px; left: 50%; right: auto; top: calc(var(--edge) + env(safe-area-inset-top)); transform: translateX(-50%); width: min(560px, 100vw - 2 * var(--edge)); max-height: 36dvh; gap: .35rem; padding: .9rem 1.1rem .8rem; }
   .caption-ornament { width: 190px; margin: -.15rem auto; }
   @media (max-height: 700px) { .caption-ornament { display: none; } }
@@ -138,6 +146,7 @@ html:not([data-state="ready"]) :is(.stick, .hint, .map-open, .caption) { visibil
 .zoom img { flex: 1; min-height: 0; width: 100%; object-fit: contain; cursor: zoom-out; }
 .zoom-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .4rem; }
 .zoom-bar p { flex: 1 1 10em; margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+@media (max-height: 420px) { .guide-line { font-size: .82rem; padding: .4em .8em; } .guide:not([hidden]) ~ .caption-scroll h2 { padding-left: 0; } }
 @media (max-width: 480px) { .zoom-bar p { flex-basis: 100%; } .zoom-bar button { flex: 1; } }
 
 .perf { position: fixed; left: 112px; top: calc(8px + env(safe-area-inset-top)); margin: 0; padding: .2em .8em; background: rgba(20, 16, 10, .72); color: #fff; font-size: .75rem; }

@@ -1,6 +1,7 @@
 // 絵の解説と、絵だけを大きく見せる画面。文は管理画面から入るので、必ず textContent で入れる。
 
 import { captionOf } from './viewing.js';
+import { createGuide, guideScript } from './guide.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -28,6 +29,26 @@ export function createCaption(works, gifts, { onVisit, onZoom, onTurn, onGive })
   // 続きがあるときだけ、下をぼかして知らせる
   const markMore = () => scroll.classList.toggle('more', scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - 2);
 
+  const listen = $('guide');
+  const guide = createGuide({
+    onChange(line) {
+      $('guide-line').textContent = line ?? '';
+      listen.textContent = line ? '止める' : '聞く';
+      listen.setAttribute('aria-label', line ? '音声ガイドを止める' : '音声ガイドを聞く');
+      listen.classList.toggle('on', !!line);
+    },
+  });
+  // 声の一覧は、あとから届くことがある
+  const offer = () => { listen.hidden = !guide.ready; };
+  globalThis.speechSynthesis?.addEventListener?.('voiceschanged', offer);
+  listen.setAttribute('aria-label', '音声ガイドを聞く');
+  listen.addEventListener('click', () => {
+    if (guide.playing) guide.stop();
+    else guide.start(guideScript(works[shown], shown));
+  });
+  addEventListener('pagehide', () => guide.stop()); // 閉じても読み続ける機種がある
+  document.addEventListener('visibilitychange', () => { if (document.hidden) guide.stop(); });
+
   function showRoses(message) {
     const n = gifts.counts[shown];
     $('caption-roses').textContent = n && shown < count ? `バラ ${n}輪` : '';
@@ -54,6 +75,8 @@ export function createCaption(works, gifts, { onVisit, onZoom, onTurn, onGive })
   function show(i) {
     if (i === shown) return;
     shown = i;
+    guide.stop();
+    offer();
     box.classList.toggle('open', i >= 0);
     box.inert = i < 0;
     if (i < 0) return; // 消えていく間は中身を残す
