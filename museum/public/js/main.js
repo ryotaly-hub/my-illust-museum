@@ -38,6 +38,7 @@ const ENTERED = 'museum-entered'; // 同じタブで入館したことがある�
 const SAMPLE_COUNT = 28; // 6 点の見本をくり返して、増築を除く全部の部屋を埋める
 
 function show(state, message = '') {
+  if (root.dataset.state === 'error') return; // やり直しのボタンを、あとから終わった準備で消さない
   root.dataset.state = state;
   $('message').textContent = message;
 }
@@ -123,6 +124,8 @@ async function start(context) {
 
   // 絵を見る：押すと正面まで歩き、解説を出す。その絵をもう一度押すと拡大する
   const auto = createAutoWalk();
+  let turnedAt = -Infinity;
+  let guide = -1; // 解説の「前の絵」「次の絵」で向かっている絵。着く前から解説を出し、続けて押せるようにする
   function visit(i, jump = calm) {
     const view = freeView(innerWidth, innerHeight, camera.fov);
     const end = standAt(slots[i], hung.sizes[i], view, layout.eye);
@@ -130,6 +133,7 @@ async function start(context) {
     if (!path) return;
     end.yaw = aimFrom(slots[i], path.at(-1), view); // ベンチなどでふさがっていると、少しずれた所に立つ
     controls.release();
+    guide = -1;
     if (!jump) {
       auto.go(path, end, colliders);
       return;
@@ -141,12 +145,22 @@ async function start(context) {
     controls.pitch = end.pitch;
   }
   const caption = createCaption(works, {
-    onVisit: visit,
+    onVisit: (i) => {
+      visit(i);
+      guide = i;
+      turnedAt = performance.now();
+    },
     onTurn: (i) => visit(i, true),
     onZoom: (open) => {
       controls.release();
       controls.paused = open;
     },
+  });
+  let width = innerWidth;
+  addEventListener('resize', () => { // 画面を回したら、絵が収まる所に立ち直す
+    if (innerWidth === width) return; // スマホのアドレスバーが出入りしただけ
+    width = innerWidth;
+    if (caption.shown >= 0) visit(caption.shown, !auto.active);
   });
   let moving = false; // 館内図で部屋を移っている間
   createMap(layout, plan, {
@@ -162,8 +176,9 @@ async function start(context) {
       $('light').classList.add('on');
       const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
       const ready = hung.focus(roomSteps(plan, name));
-      await wait(calm ? 0 : 300);
+      await wait(300);
       await Promise.race([ready, wait(2000)]); // 絵の読み込みが遅いときは、待たずに移る
+      auto.cancel();
       pos = { x: view.x, z: view.z };
       room = name;
       velocity.x = velocity.z = 0;
@@ -171,7 +186,9 @@ async function start(context) {
       controls.pitch = view.pitch ?? 0;
       root.classList.add('walked');
       $('light').classList.remove('on');
-      moving = controls.paused = false;
+      await wait(300); // 続けて押した分で歩き出さない
+      moving = false;
+      controls.paused = $('map').open;
     },
   });
   $('leave').addEventListener('click', () => {
@@ -181,6 +198,7 @@ async function start(context) {
   });
   controls.onInput = () => auto.cancel();
   controls.onTap = (x, y) => {
+    if (performance.now() - turnedAt < 600) return; // 解説の長さが変わってボタンが動き、続けて押した分が館内に当たった
     const d = new THREE.Vector3((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, 0.5).unproject(camera).sub(camera.position);
     const hit = pick(camera.position, d, slots, hung.sizes, colliders);
     if (!hit) return;
@@ -188,6 +206,7 @@ async function start(context) {
     else if ('work' in hit) visit(hit.work);
     else {
       const path = findPath(pos, hit.floor, colliders);
+      guide = -1;
       if (path) auto.go(path, {}, colliders);
     }
   };
@@ -227,7 +246,7 @@ async function start(context) {
     camera.position.set(pos.x, layout.eye + bob, pos.z);
     camera.rotation.set(controls.pitch, controls.yaw, 0);
     // 自動で歩いている間は、通りすがりの絵の解説を出さない
-    caption.show(auto.active ? -1 : facing(pos, controls.yaw, slots, caption.shown, colliders));
+    caption.show(auto.active ? guide : facing(pos, controls.yaw, slots, caption.shown, colliders));
     if (caption.shown >= 0) root.classList.add('walked'); // 絵の前まで来られたら、操作の案内は消す
     renderer.render(scene, camera);
     if (quality.tick(dt)) resize();
@@ -279,6 +298,7 @@ function createOpening({ renderer, scene, camera, outside, layout, onTick }) {
     async play(inside, innerDoor) {
       for (const o of innerDoor) o.visible = false;
       await renderer.compileAsync(inside, camera, scene);
+      if (renderer.getContext().isContextLost()) return;
       // 玄関の画像や形を先に送っておき、歩き出しで引っかからないようにする。すぐ外観を描き直すので、画面には出ない
       scene.add(inside);
       look(opening(DURATION, outside.view, layout.spawn));
@@ -287,6 +307,7 @@ function createOpening({ renderer, scene, camera, outside, layout, onTick }) {
       look(start);
       renderer.render(scene, camera);
       await pressed;
+      if (renderer.getContext().isContextLost()) return;
 
       scene.add(inside);
       if (!calm) await walk(inside);

@@ -92,8 +92,9 @@ html:not([data-state="ready"]) :is(.stick, .hint, .map-open, .caption) { visibil
 .caption-date { margin: .1rem 0 0; text-align: center; font-size: .85rem; color: #6f604d; }
 .caption-ornament { flex: none; display: block; width: min(100%, 250px); height: auto; margin: -.2rem auto; }
 .caption-date:empty, .caption-text:empty { display: none; }
-.caption-text { min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
-.caption-text.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 2.4em), transparent); mask-image: linear-gradient(#000 calc(100% - 2.4em), transparent); }
+.caption-scroll { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: inherit; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; } /* 題名が長くても、文まで送って読める */
+.caption-scroll > * { flex: none; }
+.caption-scroll.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 2.4em), transparent); mask-image: linear-gradient(#000 calc(100% - 2.4em), transparent); }
 .caption-text h3 { margin: 0 0 .1rem; font-size: .78rem; font-weight: 700; letter-spacing: -.02em; color: #7a5a24; }
 .caption-text p { margin: 0 0 .9rem; font-size: .95rem; white-space: pre-line; overflow-wrap: anywhere; }
 .caption-text p:last-child { margin-bottom: 0; }
@@ -109,6 +110,7 @@ html:not([data-state="ready"]) :is(.stick, .hint, .map-open, .caption) { visibil
   .map-open { left: auto; top: auto; right: calc(16px + env(safe-area-inset-right)); bottom: calc(28px + env(safe-area-inset-bottom)); } /* 上は解説が使う */
   .caption { --edge: 8px; left: 50%; right: auto; top: calc(var(--edge) + env(safe-area-inset-top)); transform: translateX(-50%); width: min(560px, 100vw - 2 * var(--edge)); max-height: 36dvh; gap: .35rem; padding: .9rem 1.1rem .8rem; }
   .caption-ornament { width: 190px; margin: -.15rem auto; }
+  @media (max-height: 700px) { .caption-ornament { display: none; } }
   .perf:not([hidden]) ~ .caption { --edge: 8px; top: calc(60px + env(safe-area-inset-top)); }
 }
 

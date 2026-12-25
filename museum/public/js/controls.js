@@ -25,7 +25,7 @@ export function createControls(canvas, { win = window, doc = document, stickEl =
 
   win.addEventListener('keydown', (e) => {
     if (c.paused || !MOVE_KEYS.has(e.code) || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.code.startsWith('Arrow') && e.target?.closest?.('.caption-text')) return; // 長い解説を矢印キーで読む
+    if (e.code.startsWith('Arrow') && e.target?.closest?.('.caption-scroll')) return; // 長い解説を矢印キーで読む
     e.preventDefault();
     c.keys.add(e.code);
     c.onInput();
@@ -40,7 +40,7 @@ export function createControls(canvas, { win = window, doc = document, stickEl =
   doc.addEventListener('visibilitychange', () => { if (doc.hidden) release(); });
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (look || e.button > 0) return;
+    if (c.paused || look || e.button > 0) return;
     look = { id: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, at: e.timeStamp, moved: false };
     canvas.setPointerCapture(e.pointerId);
   });

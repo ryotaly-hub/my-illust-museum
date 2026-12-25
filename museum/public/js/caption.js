@@ -9,9 +9,11 @@ const $ = (id) => document.getElementById(id);
 export function createCaption(works, { onVisit, onZoom, onTurn }) {
   const box = $('caption');
   const text = $('caption-text');
+  const scroll = $('caption-scroll');
   const zoom = $('zoom');
   let shown = -1;  // 解説を出している絵
   let zoomed = -1; // 拡大している絵
+  let openedAt = 0;
 
   const count = works.filter((work) => !work.about).length;
   const setEnds = (prev, next, i) => {
@@ -19,7 +21,7 @@ export function createCaption(works, { onVisit, onZoom, onTurn }) {
     next.disabled = i >= count - 1;
   };
   // 続きがあるときだけ、下をぼかして知らせる
-  const markMore = () => text.classList.toggle('more', text.scrollTop + text.clientHeight < text.scrollHeight - 2);
+  const markMore = () => scroll.classList.toggle('more', scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - 2);
 
   function show(i) {
     if (i === shown) return;
@@ -38,8 +40,8 @@ export function createCaption(works, { onVisit, onZoom, onTurn }) {
       p.textContent = body;
       return [h, p];
     }));
-    text.scrollTop = 0;
-    text.tabIndex = text.scrollHeight > text.clientHeight ? 0 : -1;
+    scroll.scrollTop = 0;
+    scroll.tabIndex = scroll.scrollHeight > scroll.clientHeight ? 0 : -1;
     markMore();
     setEnds($('prev'), $('next'), i);
   }
@@ -55,6 +57,7 @@ export function createCaption(works, { onVisit, onZoom, onTurn }) {
     if (i >= count) return;
     fillZoom(i);
     zoom.showModal();
+    openedAt = performance.now();
     onZoom(true);
   }
   function turn(step) {
@@ -64,7 +67,7 @@ export function createCaption(works, { onVisit, onZoom, onTurn }) {
     onTurn(i);
   }
 
-  text.addEventListener('scroll', markMore, { passive: true });
+  scroll.addEventListener('scroll', markMore, { passive: true });
   addEventListener('resize', markMore);
   $('prev').addEventListener('click', () => onVisit(shown - 1));
   $('next').addEventListener('click', () => onVisit(shown + 1));
@@ -72,7 +75,8 @@ export function createCaption(works, { onVisit, onZoom, onTurn }) {
   $('zoom-prev').addEventListener('click', () => turn(-1));
   $('zoom-next').addEventListener('click', () => turn(1));
   $('zoom-close').addEventListener('click', () => zoom.close());
-  $('zoom-image').addEventListener('click', () => zoom.close());
+  // 開いたときのタップやダブルクリックの続きが絵に届いても、閉じない
+  $('zoom-image').addEventListener('click', () => { if (performance.now() - openedAt > 500) zoom.close(); });
   zoom.addEventListener('close', () => onZoom(false));
   zoom.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft') turn(-1);

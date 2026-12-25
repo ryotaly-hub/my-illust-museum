@@ -65,7 +65,11 @@ export function createMap(layout, plan, { onOpen, onClose, onGo }) {
   sheet.append(route, here); // 部屋より上に重ねる
 
   $('map-close').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); }); // 図の外を押した
+  dialog.addEventListener('click', (e) => {
+    const r = dialog.getBoundingClientRect();
+    const out = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    if (e.target === dialog && out) dialog.close(); // 図の外を押した
+  });
   dialog.addEventListener('close', onClose);
   $('map-open').addEventListener('click', () => {
     const { pos, yaw, room } = onOpen();

@@ -20,12 +20,14 @@
   <button type="button" class="map-open" id="map-open">館内図</button>
   <p class="perf" id="perf" hidden></p>
   <section class="caption" id="caption" aria-label="作品の解説" inert>
-    <div aria-live="polite">
-      <h2 id="caption-title"></h2>
-      <p class="caption-date" id="caption-date"></p>
+    <div class="caption-scroll" id="caption-scroll">
+      <div aria-live="polite">
+        <h2 id="caption-title"></h2>
+        <p class="caption-date" id="caption-date"></p>
+      </div>
+      <img class="caption-ornament" src="ornament.webp" width="900" height="120" alt="">
+      <div class="caption-text" id="caption-text"></div>
     </div>
-    <img class="caption-ornament" src="ornament.webp" width="900" height="120" alt="">
-    <div class="caption-text" id="caption-text"></div>
     <div class="caption-buttons">
       <button type="button" id="prev">前の絵</button>
       <button type="button" id="enlarge">大きく見る</button>
@@ -58,7 +60,7 @@
   <div class="light" id="light" aria-hidden="true"></div>
   <div class="outside">
     <h1>Michan's Museum</h1>
-    <button type="button" id="enter">入館する</button>
+    <button type="button" id="enter" autocomplete="off">入館する</button>
   </div>
   <button type="button" class="skip" id="skip">スキップ</button>
   <div class="cover" role="status">

@@ -59,6 +59,7 @@ export async function openChrome(args = []) {
     },
     async close() {
       ws.close();
+      child.stderr.destroy(); // Chrome が起動した更新プログラムが残っていると、これを握ったままでテストが終わらない
       const gone = new Promise((resolve) => child.once('exit', resolve));
       child.kill();
       const stubborn = setTimeout(() => child.kill('SIGKILL'), 3000); // ふつうの終了に応じないことがある

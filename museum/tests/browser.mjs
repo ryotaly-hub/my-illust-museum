@@ -131,7 +131,7 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 240000 }, async (t) 
         await c.evaluate('document.getElementById("next").click()');
         assert.ok(await until(async () => await captionTitle(c) === title, 12000), title);
       }
-      const [cap, stick, text] = await c.evaluate(`['#caption', '#stick', '#caption-text'].map((s) => {
+      const [cap, stick, text] = await c.evaluate(`['#caption', '#stick', '#caption-scroll'].map((s) => {
         const e = document.querySelector(s); const r = e.getBoundingClientRect();
         return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, inner: e.scrollHeight, height: e.clientHeight, y: getComputedStyle(e).overflowY };
       })`);
@@ -326,6 +326,119 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 240000 }, async (t) 
         assert.deepEqual(r.closed, n === 7 ? ['第3展示室制作中', '第4展示室制作中', '小展示室制作中'] : []);
         if (n === 100) assert.ok(r.scroll[0] > r.scroll[1]);
       }
+    })),
+    t.test('タップでもダブルクリックでも、拡大した絵がすぐ閉じない。少したってから絵を押すと閉じる', () => withChrome([], async (c) => {
+      const zoomed = () => c.evaluate('document.getElementById("zoom").open');
+      await c.open(`${normal.url}?view=art`, { width: 1000, height: 563 });
+      assert.ok(await until(async () => await captionTitle(c) === 'しあわせサイクリング', 4000));
+      for (const clickCount of [1, 2]) {
+        for (const type of ['mousePressed', 'mouseReleased']) await c.send('Input.dispatchMouseEvent', { type, x: 390, y: 280, button: 'left', clickCount });
+      }
+      await sleep(600);
+      assert.equal(await zoomed(), true, 'ダブルクリック');
+      await click(c, 390, 280);
+      assert.equal(await zoomed(), false);
+
+      await c.open(`${normal.url}?view=art`, { width: 390, height: 664, mobile: true, scale: 2 });
+      assert.ok(await until(async () => await captionTitle(c) === 'しあわせサイクリング', 4000));
+      await c.send('Input.synthesizeTapGesture', { x: 195, y: 395, duration: 60, gestureSourceType: 'touch' });
+      await sleep(600);
+      assert.equal(await zoomed(), true, 'タップ');
+    })),
+    t.test('小さい画面で題名が長くても、解説を最後まで読めて、ボタンも押せる', () => withChrome([], async (c) => {
+      for (const [width, height] of [[390, 664], [375, 553], [320, 568], [667, 331]]) {
+        await c.open(`${normal.url}?view=art`, { width, height, mobile: true, scale: 2 });
+        assert.ok(await until(async () => await captionTitle(c) === 'しあわせサイクリング', 4000));
+        const r = await c.evaluate(`(() => {
+          document.getElementById('caption-title').textContent = 'とても長い題名の絵。'.repeat(5);
+          const rect = (e) => e.getBoundingClientRect().toJSON();
+          const last = document.querySelector('.caption-text p:last-child');
+          let box = last;
+          while (getComputedStyle(box).overflowY !== 'auto') box = box.parentElement;
+          box.scrollTop = box.scrollHeight;
+          return { caption: rect(document.getElementById('caption')), box: rect(box), last: rect(last), next: rect(document.getElementById('next')) };
+        })()`);
+        const at = `${width}×${height} ${JSON.stringify(r)}`;
+        assert.ok(r.box.height >= 90, at);
+        assert.ok(r.last.bottom <= r.box.bottom + 1, at);
+        assert.ok(r.next.bottom <= r.caption.bottom && r.next.top >= r.box.bottom && r.caption.top >= 0 && r.caption.bottom <= height, at);
+      }
+    })),
+    t.test('館内図の部屋をダブルクリックしても、移った先で歩き出さない。図の余白を押しても閉じない', () => withChrome([], async (c) => {
+      for (const reduce of ['no-preference', 'reduce']) {
+        await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: reduce }] });
+        await c.open(`${normal.url}?view=room1&perf`, { width: 1000, height: 563 });
+        await c.evaluate('document.getElementById("map-open").click()');
+        const [box, room] = await c.evaluate(`[document.getElementById('map'), [...document.querySelectorAll('.map-room')].find((b) => b.textContent === '玄関')].map((e) => e.getBoundingClientRect().toJSON())`);
+        await click(c, box.left + 12, box.top + 12);
+        assert.equal(await c.evaluate('document.getElementById("map").open'), true, '余白で閉じた');
+        for (const clickCount of [1, 2]) {
+          for (const type of ['mousePressed', 'mouseReleased']) await c.send('Input.dispatchMouseEvent', { type, x: room.left + 40, y: room.top + 40, button: 'left', clickCount });
+          await sleep(150);
+        }
+        await sleep(2500);
+        const p = await at(c);
+        assert.deepEqual([p.x, p.z, p.yaw], [0, -1, 0], reduce);
+      }
+      await c.evaluate('document.getElementById("map-open").click()');
+      await click(c, 5, 300);
+      assert.equal(await c.evaluate('document.getElementById("map").open'), false, '図の外を押しても閉じない');
+    })),
+    t.test('歩いている途中で表示が失われても、やり直しのボタンを出したままにする', () => withChrome([], async (c) => {
+      await c.send('Page.addScriptToEvaluateOnNewDocument', { source: `addEventListener('click', (e) => { if (e.target.id === 'enter') window.pressed = true; }, true);
+        new MutationObserver(() => { if (window.pressed && document.documentElement.dataset.state === 'entering') document.getElementById('view').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext(); }).observe(document, { subtree: true, attributeFilter: ['data-state'] });` });
+      assert.equal(await c.open(normal.url), 'outside');
+      await c.evaluate('document.getElementById("enter").click()');
+      assert.ok(await until(async () => await state(c) === 'error', 30000));
+      await c.evaluate('document.getElementById("skip").click()');
+      await sleep(1500);
+      assert.equal(await state(c), 'error');
+      assert.equal(await c.evaluate(retryShown), true);
+    })),
+    t.test('準備の途中で表示が失われたら、歩く場面に進まない', () => withChrome([], async (c) => {
+      await c.send('Page.addScriptToEvaluateOnNewDocument', { source: `
+        window.states = [];
+        new MutationObserver(() => window.states.push(document.documentElement.dataset.state)).observe(document, { subtree: true, attributeFilter: ['data-state'] });
+        const link = WebGL2RenderingContext.prototype.linkProgram;
+        WebGL2RenderingContext.prototype.linkProgram = function (p) {
+          link.call(this, p);
+          if (!window.lost && document.getElementById('enter')?.textContent.includes('100%')) { window.lost = true; setTimeout(() => this.getExtension('WEBGL_lose_context').loseContext(), 0); }
+        };` });
+      assert.equal(await c.open(normal.url), 'outside');
+      await c.evaluate('document.getElementById("enter").click()');
+      assert.ok(await until(async () => await state(c) === 'error', 30000));
+      await sleep(3000);
+      assert.equal(await state(c), 'error');
+      assert.equal((await c.evaluate('states')).at(-1), 'error');
+    })),
+    t.test('絵の前で画面を回しても、絵が画面の中に収まる', () => withChrome([], async (c) => {
+      await c.open(`${normal.url}?view=art&perf`, { width: 844, height: 390, mobile: true });
+      assert.ok(await until(async () => await captionTitle(c) === 'しあわせサイクリング', 4000));
+      await c.evaluate('document.getElementById("next").click()');
+      assert.ok(await until(async () => await captionTitle(c) === 'キリンのティータイム', 12000));
+      await sleep(9000); // 着くまで
+      await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+      await sleep(1500);
+      const turned = await at(c);
+      await c.open(`${normal.url}?view=art&perf`, { width: 390, height: 844, mobile: true });
+      assert.ok(await until(async () => await captionTitle(c) === 'しあわせサイクリング', 4000));
+      await c.evaluate('document.getElementById("next").click()');
+      await sleep(9000);
+      const direct = await at(c); // はじめから縦で見に行ったときと、同じ所に立つ
+      assert.ok(Math.hypot(turned.x - direct.x, turned.z - direct.z) < 0.15, JSON.stringify([turned, direct]));
+    })),
+    t.test('「次の絵」を続けて押すと、その回数だけ先の絵へ行く。キーボードの位置も失わない', () => withChrome([], async (c) => {
+      await c.open(`${normal.url}?view=art`, { width: 390, height: 844, mobile: true });
+      assert.ok(await until(async () => await captionTitle(c) === 'しあわせサイクリング', 4000));
+      await c.evaluate('document.fonts.ready.then(() => true)'); // 書体が届くと、ボタンの位置が変わる
+      await sleep(300);
+      const b = await c.evaluate('document.getElementById("next").getBoundingClientRect().toJSON()');
+      await c.evaluate('document.getElementById("next").focus()');
+      for (let i = 0; i < 2; i++) { await click(c, b.left + 20, b.top + 20); await sleep(250); }
+      assert.equal(await c.evaluate('document.activeElement.id'), 'next');
+      assert.ok(await until(async () => await captionTitle(c) === '朝ごはんの大行進', 1000));
+      await sleep(9000);
+      assert.equal(await captionTitle(c), '朝ごはんの大行進');
     })),
   ]);
 });
