@@ -21,7 +21,7 @@
   },
   "art": {
    "x": -7.2,
-   "z": -9.5,
+   "z": -9.9,
    "yaw": 1.5707963267948966,
    "pitch": 0.02
   }
@@ -102,8 +102,8 @@
   {
    "minX": -5.2,
    "maxX": -3.4,
-   "minZ": -9.8,
-   "maxZ": -9.2
+   "minZ": -10.2,
+   "maxZ": -9.6
   }
  ],
  "slots": [
@@ -111,7 +111,7 @@
    "id": "r1-1",
    "x": -9.85,
    "y": 1.65,
-   "z": -9.5,
+   "z": -9.9,
    "yaw": 1.5707963267948966,
    "maxW": 2.6,
    "maxH": 2.2
@@ -200,6 +200,146 @@
    ]
   }
  },
- "lightmaps": {},
- "probes": {}
+ "lightmaps": {
+  "brass": {
+   "file": "light_brass.webp",
+   "scale": 1.03142
+  },
+  "court_floor": {
+   "file": "light_court_floor.webp",
+   "scale": 5.22205
+  },
+  "court_walls": {
+   "file": "light_court_walls.webp",
+   "scale": 5.00786
+  },
+  "court_water": {
+   "file": "light_court_water.webp",
+   "scale": 4.07654
+  },
+  "entrance_ceiling": {
+   "file": "light_entrance_ceiling.webp",
+   "scale": 3.57391
+  },
+  "entrance_floor": {
+   "file": "light_entrance_floor.webp",
+   "scale": 4.57304
+  },
+  "entrance_walls": {
+   "file": "light_entrance_walls.webp",
+   "scale": 3.69055
+  },
+  "leather": {
+   "file": "light_leather.webp",
+   "scale": 0.67242
+  },
+  "metal": {
+   "file": "light_metal.webp",
+   "scale": 4.32288
+  },
+  "michan_ceiling": {
+   "file": "light_michan_ceiling.webp",
+   "scale": 1.04069
+  },
+  "michan_floor": {
+   "file": "light_michan_floor.webp",
+   "scale": 4.0934
+  },
+  "michan_walls": {
+   "file": "light_michan_walls.webp",
+   "scale": 2.06097
+  },
+  "reveal": {
+   "file": "light_reveal.webp",
+   "scale": 3.57068
+  },
+  "room1_ceiling": {
+   "file": "light_room1_ceiling.webp",
+   "scale": 3.38216
+  },
+  "room1_floor": {
+   "file": "light_room1_floor.webp",
+   "scale": 3.86335
+  },
+  "room1_walls": {
+   "file": "light_room1_walls.webp",
+   "scale": 3.34795
+  },
+  "sign": {
+   "file": "light_sign.webp",
+   "scale": 1.75174
+  },
+  "wood": {
+   "file": "light_wood.webp",
+   "scale": 3.10408
+  }
+ },
+ "probes": {
+  "entrance": {
+   "file": "probe_entrance.webp",
+   "scale": 2.57513,
+   "position": [
+    0.0,
+    1.6,
+    -3.0
+   ],
+   "box": {
+    "min": [
+     -4.0,
+     0,
+     -6.0
+    ],
+    "max": [
+     4.0,
+     4.5,
+     0.0
+    ]
+   }
+  },
+  "room1": {
+   "file": "probe_room1.webp",
+   "scale": 2.61063,
+   "position": [
+    -3.0,
+    1.6,
+    -9.5
+   ],
+   "box": {
+    "min": [
+     -10.0,
+     0,
+     -13.0
+    ],
+    "max": [
+     4.0,
+     5.0,
+     -6.0
+    ]
+   }
+  },
+  "court": {
+   "file": "probe_court.webp",
+   "scale": 3.55987,
+   "position": [
+    0.5,
+    1.6,
+    -18.575
+   ],
+   "box": {
+    "min": [
+     -9.0,
+     0,
+     -24.0
+    ],
+    "max": [
+     10.0,
+     40.0,
+     -13.15
+    ]
+   }
+  }
+ },
+ "fov": 60,
+ "exposure": 1.2745606273192622,
+ "vertexLight": 0.79301
 }

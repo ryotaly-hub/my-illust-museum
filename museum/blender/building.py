@@ -14,7 +14,7 @@ from mathutils import Vector
 import dims as D
 
 JOINT = 0.004            # 石の目地の幅
-JOINT_SHADE = 0.45       # 目地の暗さ（頂点カラー）
+JOINT_SHADE = 0.62       # 目地の暗さ（頂点カラー）
 H = D.H
 
 
@@ -221,6 +221,8 @@ def front_door(wood, brass):
         w = (b - a) / n
         for i in range(n):
             wood.box((a + i * w + 0.002, 0.01, z + 0.02), (a + (i + 1) * w - 0.002, D.DOOR_H - 0.03, z + 0.10), 0.006, 'y')
+    # 板のすき間から外の空が漏れないように、裏に当て板を入れる
+    wood.box((x0 + 0.03, 0, z + 0.10), (x1 - 0.03, D.DOOR_H - 0.03, z + 0.12), 0, 'y')
     for x in (-0.11, 0.11):
         brass.cylinder((x, 0.75, z - 0.05), (0, 1, 0), 0.016, 1.5)
         for y in (0.9, 2.1):
@@ -233,11 +235,9 @@ def skylight_fins(metal, skylight, top, step=1.5):
     for i in range(1, n):
         x = x0 + (x1 - x0) * i / n
         metal.box((x - 0.035, top + rise - 0.30, z0), (x + 0.035, top + rise, z1), 0.004)
-    if x1 - x0 < 3:   # 玄関の小さな天窓は十字の桟
+    if x1 - x0 < 4:   # 玄関の小さな天窓は奥行きの方向にも桟を入れる
         z = (z0 + z1) / 2
         metal.box((x0, top + rise - 0.12, z - 0.025), (x1, top + rise, z + 0.025), 0.004)
-        x = (x0 + x1) / 2
-        metal.box((x - 0.025, top + rise - 0.12, z0), (x + 0.025, top + rise, z1), 0.004)
 
 
 def glass_wall(metal, glass):
@@ -282,6 +282,11 @@ def courtyard():
     pool = (-3.4, 1.2, -18.5, -15.4)
     floor.panels((x0, 0, z1), X, -Z, x1 - x0, z1 - z0, 1.2, 1.2, joint=0.004,
                  openings=[(pool[0] - x0, pool[1] - x0, z1 - pool[3], z1 - pool[2])])
+    # 水盤の内側の縁
+    px0, px1, pz0, pz1 = pool
+    for origin, u, w in (((px0, -0.3, pz0), X, px1 - px0), ((px1, -0.3, pz1), -X, px1 - px0),
+                         ((px0, -0.3, pz1), -Z, pz1 - pz0), ((px1, -0.3, pz0), Z, pz1 - pz0)):
+        floor.panels(origin, u, Y, w, 0.3, 9, 9, joint=0)
     floor.finish()
     walls = Builder('court_walls', 'travertine_wall')
     walls.panels((x0, 0, z0), X, Y, x1 - x0, 5.6, 1.2, 0.8)

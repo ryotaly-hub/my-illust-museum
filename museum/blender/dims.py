@@ -10,9 +10,10 @@ EYE = 1.6
 WALL = 0.3
 H = WALL / 2
 
-# 額の寸法。museum/public/js/fit.js の RAIL / CORNER と同じ値にする
-RAIL = 0.16
-CORNER = 0.30
+# 額の寸法。museum/public/js/fit.js と同じ値にする
+RAIL = 0.16      # 額の幅
+CORNER = 0.224   # 角の部品の 1 辺
+EDGE = 0.192     # 辺の部品の長さ
 
 # 部屋（壁の中心線）: x0, x1, z0（奥）, z1（手前）, 高さ
 ENTRANCE = (-4.0, 4.0, -6.0, 0.0, 4.5)
@@ -27,9 +28,9 @@ GLASS = (-2.0, 3.0, 3.8)      # 中庭側のガラス（x の範囲と高さ、z
 
 # 天窓: x0, x1, z0, z1, 立ち上がりの高さ
 ROOM1_SKYLIGHT = (-9.0, 3.0, -10.25, -8.75, 0.8)
-ENTRANCE_SKYLIGHT = (-1.0, 1.0, -4.0, -2.0, 0.6)
+ENTRANCE_SKYLIGHT = (-0.6, 2.6, -5.2, -2.6, 0.6)
 
-BENCH = (-5.2, -3.4, -9.8, -9.2, 0.44)   # x0, x1, z0, z1, 高さ
+BENCH = (-5.2, -3.4, -10.2, -9.6, 0.44)   # x0, x1, z0, z1, 高さ
 
 SUN_DIR = (-5.0, -5.8, 3.0)   # 日差しの進む向き
 
@@ -37,7 +38,7 @@ ART_Y = 1.65
 WEST, SOUTH, NORTH = math.pi / 2, math.pi, 0.0   # 絵の正面の向き（その壁に掛けたとき）
 SLOTS = [
     # id, x, z, yaw, 最大の幅, 最大の高さ（額を含む）
-    ('r1-1', ROOM1[0] + H, -9.5, WEST, 2.6, 2.2),
+    ('r1-1', ROOM1[0] + H, -9.9, WEST, 2.6, 2.2),
     ('r1-2', -8.0, ROOM1[3] - H, SOUTH, 1.8, 1.8),
     ('r1-3', -5.5, ROOM1[3] - H, SOUTH, 1.8, 1.8),
     ('r1-4', -3.0, ROOM1[3] - H, SOUTH, 1.8, 1.8),
@@ -94,7 +95,7 @@ def layout():
         'views': {
             'entrance': {'x': 0, 'z': -1, 'yaw': 0, 'pitch': 0.04},
             'room1': {'x': 2.6, 'z': -7.4, 'yaw': 1.16, 'pitch': 0.03},
-            'art': {'x': -7.2, 'z': -9.5, 'yaw': q, 'pitch': 0.02},
+            'art': {'x': -7.2, 'z': -9.9, 'yaw': q, 'pitch': 0.02},
         },
         'colliders': colliders(),
         'slots': [dict(id=i, x=x, y=ART_Y, z=z, yaw=yaw, maxW=w, maxH=h) for i, x, z, yaw, w, h in SLOTS],

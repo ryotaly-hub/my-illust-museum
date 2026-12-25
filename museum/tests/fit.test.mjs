@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fitArtwork, frameParts, RAIL, MAT, CORNER } from '../public/js/fit.js';
+import { readFileSync } from 'node:fs';
+import { fitArtwork, frameParts, RAIL, MAT, CORNER, EDGE } from '../public/js/fit.js';
 
 const outer = ({ w, h }) => [w + 2 * (RAIL + MAT), h + 2 * (RAIL + MAT)];
 
@@ -34,4 +35,19 @@ test('細い絵では角の部品を縮め、角どうしが重ならない', ()
   const p = frameParts(0.05, 1.3);
   assert.ok(2 * CORNER * p.corners[0].scale <= 0.05 + 2 * (RAIL + MAT) + 1e-9);
   assert.equal(frameParts(1.2, 0.9).corners[0].scale, 1);
+});
+
+test('辺は部品のくり返しで埋め、1つあたりの伸び縮みは25%以内', () => {
+  for (const e of frameParts(1.2, 0.9).edges) {
+    assert.ok(Number.isInteger(e.count) && e.count >= 1);
+    const stretch = e.length / (e.count * EDGE * e.scale);
+    assert.ok(stretch > 0.75 && stretch < 1.25, String(stretch));
+  }
+});
+
+test('Blender 側の額の寸法と一致する', () => {
+  const dims = readFileSync(new URL('../blender/dims.py', import.meta.url), 'utf8');
+  for (const [name, value] of Object.entries({ RAIL, CORNER, EDGE })) {
+    assert.equal(Number(new RegExp(`^${name} = ([\\d.]+)`, 'm').exec(dims)?.[1]), value, name);
+  }
 });
