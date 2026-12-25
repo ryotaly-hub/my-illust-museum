@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { openChrome, serve } from './chrome.mjs';
 
-const normal = await serve();
+const normal = await serve('portrait/'); // 目の位置が決まっている、見本の肖像で確かめる
 const broken = await serve('models/');
 const noLibrary = await serve('vendor/');
 const noPicture = await serve('sample/2');

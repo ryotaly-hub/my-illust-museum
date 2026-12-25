@@ -29,7 +29,8 @@ export async function exhibits({ sample = false } = {}) {
     if (!res.ok) throw new Error(`${url}: ${res.status}`);
     return res.json();
   };
-  const [live, portrait] = await Promise.all([sample ? null : get('api/museum'), get('sample/artist.json')]); // 肖像の画像は、まだ見本のまま
+  const [live, stand, portrait] = await Promise.all([sample ? null : get('api/museum'), get('sample/artist.json'),
+    fetch('portrait/artist.json').then((r) => (r.ok ? r.json() : null))]); // 本物の肖像は git に入れないので、なければ見本の肖像を飾る
   const empty = !live?.works.length;
-  return { live: !!live, sample: empty, works: empty ? await get('sample/works.json') : live.works, rose: live?.rose ?? null, artist: { ...portrait, ...live?.artist } };
+  return { live: !!live, sample: empty, works: empty ? await get('sample/works.json') : live.works, rose: live?.rose ?? null, artist: { ...stand, ...portrait, ...live?.artist } };
 }

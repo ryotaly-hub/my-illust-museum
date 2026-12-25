@@ -11,6 +11,8 @@ data/admin.json
 data/works.json
 # GitHub Pages 用に組み立てたファイル（npm run pages）
 .pages-build/
+# 3D 美術館：みっちゃんの本物の肖像（公開リポジトリには入れない。無ければ sample/ の仮の肖像を飾る）
+museum/public/portrait/
 # 3D 美術館：Blender の素材（取得し直せる）と作業ファイル
 museum/blender/textures/
 *.blend*

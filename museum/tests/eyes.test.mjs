@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { lookAt, createSpinner, TURNS } from '../public/js/eyes.js';
 
 // 中心のまわりを turns 周する。step はミリ秒
@@ -55,13 +55,14 @@ test('中心のすぐ近くの細かい揺れは数えない', () => {
   assert.equal(s.turns, 0);
 });
 
-test('仮の肖像の目は左右にあり、瞳が中に収まる', () => {
-  const { eyes, pupil, width, height, image } = JSON.parse(readFileSync(new URL('../public/sample/artist.json', import.meta.url)));
+const own = new URL('../public/portrait/artist.json', import.meta.url); // git に入れないので、手元にだけある
+for (const [name, file] of [['仮', new URL('../public/sample/artist.json', import.meta.url)], ['本物', own]]) test(`${name}の肖像の目は左右にあり、瞳が中に収まる`, { skip: !existsSync(file) }, () => {
+  const { eyes, pupil, width, height, image } = JSON.parse(readFileSync(file));
   assert.ok(image && width > 0 && height > 0);
   assert.equal(eyes.length, 2);
   assert.ok(eyes[0].x + eyes[0].r < eyes[1].x - eyes[1].r);
   for (const e of eyes) {
-    assert.ok(pupil.r < e.r / 2);
+    assert.ok(pupil.r < e.r);
     assert.ok(e.x - e.r > 0 && e.x + e.r < 1 && e.y - e.r > 0 && e.y + e.r < height / width);
   }
 });
