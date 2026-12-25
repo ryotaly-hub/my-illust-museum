@@ -25,7 +25,7 @@ export function furnish(layout, plan, route, frame, env, count) {
     for (const side of [0, Math.PI]) {
       const holder = new THREE.Group();
       holder.rotation.y = side;
-      const plate = titlePlate(SIGNS.gate, 1.3, probe);
+      const plate = titlePlate(SIGNS.gate, 1.3);
       plate.position.y = 0.6;
       holder.add(plate);
       gate.add(holder);
@@ -50,7 +50,7 @@ export function furnish(layout, plan, route, frame, env, count) {
     const holder = new THREE.Group();
     holder.position.set(x, 1.6, z);
     holder.rotation.y = yaw;
-    holder.add(titlePlate(text, 1.6, env.entrance));
+    holder.add(titlePlate(text, 1.6));
     holder.scale.set(2, 2, 1);
     group.add(holder);
   };

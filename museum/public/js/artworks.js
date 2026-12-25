@@ -6,7 +6,8 @@ import { fitArtwork, fitPlate, frameParts, RAIL, MAT, EDGE, PLATE_H, PLATE_GAP }
 import { VISIBLE_STEPS } from './rooms.js';
 import { startSketch } from './sketch.js';
 
-const PLATE_FONT = "'Plus Jakarta Sans', 'Noto Sans JP', sans-serif";
+const NOTE_FONT = "'Plus Jakarta Sans', 'Noto Sans JP', sans-serif";
+const PLATE_FONT = "'Shippori Mincho', serif";
 const THUMB = 512;        // 離れた部屋の絵の、長い辺の画素
 const SPOT = 2.4;         // 額に当たるスポットライトの分。映り込みの画像には、絵のまわりの明るさが入っていない
 const NONE = 0;
@@ -122,7 +123,7 @@ function clear(item) {
 async function fill(item, level) {
   const { work, wall, w, h } = item;
   if (!item.plate) {
-    item.plate = titlePlate(work.title, item.outerW, item.probe);
+    item.plate = titlePlate(work.title, item.outerW);
     item.plate.position.y = -item.outerH / 2 - PLATE_GAP - PLATE_H / 2;
     wall.add(item.plate);
   }
@@ -172,7 +173,7 @@ function noteCanvas(note, w, h) {
   g.fillStyle = '#faf7f0';
   g.fillRect(0, 0, canvas.width, canvas.height);
   g.fillStyle = '#7a6a54';
-  g.font = `700 ${canvas.width * 0.062}px ${PLATE_FONT}`;
+  g.font = `700 ${canvas.width * 0.062}px ${NOTE_FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(note, canvas.width / 2, canvas.height / 2);
@@ -182,36 +183,41 @@ function noteCanvas(note, w, h) {
 // 書体が届く前に描くと、パネルの字だけ別の書体になる。届かなければ 3 秒であきらめる
 export function loadFont(text) {
   return Promise.race([
-    Promise.allSettled(["'Plus Jakarta Sans'", "'Noto Sans JP'"].map((name) => document.fonts.load(`700 100px ${name}`, text))),
+    Promise.allSettled(["700 100px 'Plus Jakarta Sans'", "700 100px 'Noto Sans JP'", "600 100px 'Shippori Mincho'"].map((font) => document.fonts.load(font, text))),
     new Promise((resolve) => { setTimeout(resolve, 3000); }),
   ]);
 }
 
-// 題名を刷った、生成りの札
-export function titlePlate(title, maxW, env) {
+// 題名を銀の明朝体で入れた、黒い札。ふちの内側に銀の細い線を回す。
+// 館内の暖かい光を当てると黒が茶に、銀がベージュに見えるので、光を受けない材質にする
+export function titlePlate(title, maxW) {
   const SCALE = 1024; // 1m あたりの画素
   const canvas = document.createElement('canvas');
   const g = canvas.getContext('2d');
-  g.font = `700 100px ${PLATE_FONT}`;
+  g.font = `600 100px ${PLATE_FONT}`;
   const { text, font, w } = fitPlate(title, maxW, (t) => g.measureText(t).width / 100);
   const W = canvas.width = Math.round(w * SCALE);
   const H = canvas.height = Math.round(PLATE_H * SCALE);
 
-  g.fillStyle = '#efe8da';
+  const shine = (stops) => {
+    const gradient = g.createLinearGradient(0, 0, W, H);
+    stops.forEach(([at, color]) => gradient.addColorStop(at, color));
+    return gradient;
+  };
+  g.fillStyle = shine([[0, '#1d1d20'], [0.4, '#2b2b2f'], [0.5, '#151517'], [1, '#0c0c0e']]);
   g.fillRect(0, 0, W, H);
-  g.strokeStyle = '#cfc4b0'; // 厚みのある紙のふち
-  g.lineWidth = 5;
-  g.strokeRect(2, 2, W - 4, H - 4);
-  g.font = `700 ${font * SCALE}px ${PLATE_FONT}`;
+  g.strokeStyle = g.fillStyle = shine([[0, '#c4c6c9'], [0.3, '#f4f5f6'], [0.55, '#b4b7bb'], [0.8, '#eceded'], [1, '#bcbec2']]);
+  g.lineWidth = 2.5;
+  g.strokeRect(11, 11, W - 22, H - 22);
+  g.font = `600 ${font * SCALE}px ${PLATE_FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillStyle = '#2b2622';
   g.fillText(text, W / 2, H / 2 + 2);
 
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
-  return plane(w, PLATE_H, new THREE.MeshStandardMaterial({ map, roughness: 0.8, envMap: env.map, envMapIntensity: env.scale * SPOT * 2 }), 0.014);
+  return plane(w, PLATE_H, new THREE.MeshBasicMaterial({ map, toneMapped: false }), 0.014);
 }
 
 function plane(w, h, material, z) {
