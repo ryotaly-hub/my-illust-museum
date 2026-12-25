@@ -89,3 +89,13 @@ test('押した先が絵か床かを見分ける。壁の向こうは押せな�
   assert.equal(press({ x: 3, z: -3 }, slots[0]), null);                // 壁の向こうの絵
   assert.deepEqual(press({ x: 3, z: -3 }, slots[4]), { work: 4 });     // 扉枠ごしに見える絵
 });
+
+test('額の下のパネルも、画面に収まる', () => {
+  const view = { fov: 60, aspect: 1.6, left: 0, right: 0.27, top: 0, bottom: 0 };
+  for (const slot of layout.slots) {
+    const size = { w: slot.maxW, h: slot.maxH, below: 0.25 };
+    const at = standAt(slot, size, view, layout.eye);
+    const low = onScreen({ ...slot, y: slot.y - 0.25 }, size, view, at);
+    assert.ok(Math.min(...low.map((p) => p.y)) >= -1, slot.id);
+  }
+});

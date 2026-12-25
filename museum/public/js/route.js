@@ -92,14 +92,21 @@ export function findPath(from, to, colliders, radius = RADIUS) {
   return path;
 }
 
-const TURN = 2.6;       // 向きを変える速さの上限（ラジアン／秒）
+const TURN = 1.4;       // 向きを変える速さの上限（ラジアン／秒）
+const TURN_UP = 4;      // 回り始めと終わりのゆるやかさ（ラジアン／秒²）
+const SIDESTEP = 4.5;   // これより近く（m）、向きも近い行き先へは、振り返らずに横へ移る
 const GIVE_UP = 1.5;    // これだけの秒数、近づけなければやめる
+
+// a から見て b へ向く角度（近い回り方）
+const turnTo = (b, a) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 export function createAutoWalk() {
   let path = [];
   let end = null;
   let best = Infinity;
   let stuck = 0;
+  let spin = 0;        // いま回っている速さ
+  let glide = null;    // 振り返らずに横へ移るか（最初の 1 コマで決める）
   const auto = {
     active: false,
     // end に yaw・pitch があれば、着くころにそちらを向く
@@ -108,6 +115,8 @@ export function createAutoWalk() {
       end = facingEnd;
       best = Infinity;
       stuck = 0;
+      spin = 0;
+      glide = null;
       auto.active = path.length > 0;
     },
     cancel() { auto.active = false; },
@@ -127,21 +136,25 @@ export function createAutoWalk() {
       else stuck += dt;
 
       const heading = Math.atan2(pos.x - path[0].x, pos.z - path[0].z);
-      const near = last && d < 1.4;
+      glide ??= last && d < SIDESTEP && end.yaw !== undefined && Math.abs(turnTo(end.yaw, yaw)) < 1;
+      const near = glide || (last && d < 2.2);
       const wantYaw = near ? end.yaw ?? yaw : heading;
       const wantPitch = near ? end.pitch ?? pitch : 0;
       const ease = 1 - Math.exp(-dt * 5);
-      const diff = Math.atan2(Math.sin(wantYaw - yaw), Math.cos(wantYaw - yaw));
-      const turn = Math.max(-TURN * dt, Math.min(TURN * dt, diff * ease));
-      const settled = Math.abs(diff) < 0.01 && Math.abs(wantPitch - pitch) < 0.01;
+      const diff = turnTo(wantYaw, yaw);
+      const wantSpin = Math.max(-TURN, Math.min(TURN, diff * 2.5));
+      spin += Math.max(-TURN_UP * dt, Math.min(TURN_UP * dt, wantSpin - spin));
+      const settled = Math.abs(diff) < 0.01 && Math.abs(spin) < 0.05 && Math.abs(wantPitch - pitch) < 0.01;
       if ((arrived && settled) || (stuck > GIVE_UP && !(arrived && stuck < 4))) {
         auto.active = false;
         return stay;
       }
-      const pace = arrived ? 0 : last ? Math.min(1, Math.max(0.12, d / 0.6)) : 1;
+      // 進む向きへ振り向ききるまでは、ゆっくり歩く
+      const facing = near ? 1 : Math.max(0.25, Math.cos(diff));
+      const pace = arrived ? 0 : facing * (last ? Math.min(1, Math.max(0.12, d / 0.6)) : 1);
       return {
         dir: d > EPS ? { x: ((path[0].x - pos.x) / d) * pace, z: ((path[0].z - pos.z) / d) * pace } : { x: 0, z: 0 },
-        yaw: yaw + turn,
+        yaw: yaw + spin * dt,
         pitch: pitch + (wantPitch - pitch) * ease,
       };
     },

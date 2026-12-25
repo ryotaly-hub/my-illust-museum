@@ -41,3 +41,22 @@ export function frameParts(w, h) {
     ],
   };
 }
+
+const PLATE_FONT = 0.07;      // 題名の字の大きさ（ふつう・最小）
+const PLATE_FONT_MIN = 0.042;
+const PLATE_PAD = 0.1;        // 左右の余白
+export const PLATE_H = 0.13;  // 題名のパネルの高さ
+export const PLATE_GAP = 0.07; // 額の下端とパネルの間
+
+// 額の下に付ける、題名のパネル。measure(文字列) は、字の大きさを 1 としたときの幅
+export function fitPlate(title, maxW, measure) {
+  const room = maxW - 2 * PLATE_PAD;
+  let text = title;
+  const font = Math.max(PLATE_FONT_MIN, Math.min(PLATE_FONT, room / measure(text)));
+  if (measure(text) * font > room + 1e-9) {
+    const letters = [...title];
+    while (letters.length && measure(`${letters.join('')}…`) * font > room) letters.pop();
+    text = `${letters.join('')}…`;
+  }
+  return { text, font, w: Math.max(0.42, measure(text) * font + 2 * PLATE_PAD) };
+}

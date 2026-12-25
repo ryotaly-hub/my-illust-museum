@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fitArtwork, frameParts, RAIL, MAT, CORNER, EDGE } from '../public/js/fit.js';
+import { fitArtwork, frameParts, RAIL, MAT, CORNER, EDGE, fitPlate } from '../public/js/fit.js';
 
 const outer = ({ w, h }) => [w + 2 * (RAIL + MAT), h + 2 * (RAIL + MAT)];
 
@@ -50,4 +50,15 @@ test('Blender 側の額の寸法と一致する', () => {
   for (const [name, value] of Object.entries({ RAIL, CORNER, EDGE })) {
     assert.equal(Number(new RegExp(`^${name} = ([\\d.]+)`, 'm').exec(dims)?.[1]), value, name);
   }
+});
+
+test('題名のパネルは題名の長さに合わせ、額の幅を超えない。長い題名は字を小さくし、それでも入らなければ省く', () => {
+  const measure = (t) => [...t].length; // 1 文字の幅が字の大きさと同じ場合
+  const short = fitPlate('ねこ', 1.8, measure);
+  assert.equal(short.text, 'ねこ');
+  assert.ok(short.w >= 0.4 && short.w < 0.7);
+  const middle = fitPlate('あ'.repeat(24), 1.8, measure);
+  assert.ok(middle.w <= 1.8 && middle.font < short.font && middle.text.length === 24);
+  const long = fitPlate('あ'.repeat(200), 1.8, measure);
+  assert.ok(long.w <= 1.8 && long.text.endsWith('…') && [...long.text].length * long.font < long.w);
 });

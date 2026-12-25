@@ -26,19 +26,19 @@ export function captionOf(work) {
   };
 }
 
-// 額ごと画面に収まる、正面の位置。size は額を含む大きさ。
+// 額ごと画面に収まる、正面の位置。size は額を含む大きさで、below はその下の題名のパネルの分。
 // view の left・right・top・bottom は、解説や操作の丸でふさがる割合（0〜1）
-export function standAt(slot, size, view, eye) {
+export function standAt(slot, { w, h, below = 0 }, view, eye) {
   const t = Math.tan((view.fov * Math.PI) / 360);
   const d = Math.min(FAR, Math.max(NEAR,
-    (size.w * MARGIN) / (2 * t * view.aspect * (1 - view.left - view.right)),
-    (size.h * MARGIN) / (2 * t * (1 - view.top - view.bottom))));
+    (w * MARGIN) / (2 * t * view.aspect * (1 - view.left - view.right)),
+    ((h + below) * MARGIN) / (2 * t * (1 - view.top - view.bottom))));
   const side = (view.right - view.left) * d * t * view.aspect; // 絵を空いている側の真ん中へ
   return {
     x: slot.x + Math.sin(slot.yaw) * d + Math.cos(slot.yaw) * side,
     z: slot.z + Math.cos(slot.yaw) * d - Math.sin(slot.yaw) * side,
     yaw: slot.yaw,
-    pitch: Math.atan((slot.y - eye) / d) + Math.atan((view.top - view.bottom) * t),
+    pitch: Math.atan((slot.y - below / 2 - eye) / d) + Math.atan((view.top - view.bottom) * t),
   };
 }
 

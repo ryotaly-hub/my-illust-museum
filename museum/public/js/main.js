@@ -94,7 +94,7 @@ async function start(context) {
       fov: camera.fov, aspect: camera.aspect,
       left: !tall && touch ? 150 / innerWidth : 0,
       right: tall ? 0 : (Math.min(340, innerWidth * 0.4) + 24) / innerWidth,
-      top: tall ? 0.35 : 0,
+      top: tall ? 0.38 : 0,
       bottom: tall && touch ? 0.2 : 0,
     };
   }
