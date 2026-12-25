@@ -5,7 +5,7 @@ import * as THREE from 'three';
 const LAYERS = 9;      // 毛並みの層の数
 const FAR_LAYERS = 3;  // 離れた部屋から見るときの層の数
 const LENGTH = 0.0052; // 毛足（m）
-const LIGHT = 4;       // 天井のスポットの分。映り込みの画像には、照らされた所の明るさが入っていない
+const LIGHT = 4;       // 天井のスポットの分（館内）。映り込みの画像には、照らされた所の明るさが入っていない
 
 // いる部屋から猫の部屋までの扉の数で、毛並みの層の数を決める。null なら見えないので描かない
 export const layersFor = (steps) => (steps === 0 ? LAYERS : steps <= 2 ? FAR_LAYERS : null);
@@ -44,8 +44,8 @@ function pile(source, level) {
 // 肖像の下に空けて見せる高さ。床までに、手前に座っている分を足す。h … 額を含む高さ
 export const belowPortrait = (portrait, h) => portrait.y - h / 2 + 0.3;
 
-// place … 位置と向き（layout.cat）、probe … 部屋の映り込み
-export function createCat(gltf, place, probe) {
+// place … 位置と向き（layout.cat）、probe … 部屋の映り込み、light … 映り込みに掛ける明るさ、tint … 照り返しに掛ける色、greets … よそ見をせず、来る人を見続ける
+export function createCat(gltf, place, probe, { light = LIGHT, tint = 0xffffff, greets = false } = {}) {
   const root = new THREE.Group();
   root.position.set(place.x, 0, place.z);
   root.rotation.y = place.yaw;
@@ -57,7 +57,8 @@ export function createCat(gltf, place, probe) {
     if (!o.isMesh) return;
     o.frustumCulled = false; // 骨で動くと、もとの大きさからはみ出す
     if (o.name.startsWith('pupil')) o.material = new THREE.MeshPhysicalMaterial({ color: 0x050405, roughness: 0.5, specularIntensity: 0.12 });
-    Object.assign(o.material, { envMap: probe.map, envMapIntensity: probe.scale * LIGHT });
+    for (const shine of ['specularColor', 'sheenColor']) o.material[shine]?.multiply(new THREE.Color(tint)); // 毛は黒いので、見える色はほとんど照り返しの色
+    Object.assign(o.material, { envMap: probe.map, envMapIntensity: probe.scale * light });
   });
   const fur = body.getObjectByName('fur');
   const plain = fur.material;
@@ -89,7 +90,7 @@ export function createCat(gltf, place, probe) {
     const dx = eye.x - place.x;
     const dz = eye.z - place.z;
     const side = Math.atan2(dx, dz) - place.yaw;
-    const target = t % 14 < 9 ? { yaw: Math.atan2(Math.sin(side), Math.cos(side)), pitch: Math.atan2(eye.y - 0.34, Math.hypot(dx, dz)) } : null;
+    const target = greets || t % 14 < 9 ? { yaw: Math.atan2(Math.sin(side), Math.cos(side)), pitch: Math.atan2(eye.y - 0.34, Math.hypot(dx, dz)) } : null;
     const idle = { y: 0.28 * wave(t, 0.31) + 0.12 * wave(t, 0.83, 1), x: 0.05 * wave(t, 0.47, 2) };
     const aim = target && Math.abs(target.yaw) < 1.5
       ? { y: THREE.MathUtils.clamp(target.yaw, -0.75, 0.75), x: THREE.MathUtils.clamp(-target.pitch, -0.8, 0.3) } : idle;

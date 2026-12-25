@@ -87,15 +87,16 @@ async function start(context) {
 
   // 先に外観を出し、眺めている間に館内を読み込む。外観が読めないときは、玄関から始める
   const bar = (p) => { $('bar').style.width = `${p * 100}%`; };
-  const outside = params.has('view') || stored(ENTERED) ? null
-    : await loadOutside(renderer, bar).catch((err) => { console.warn(err); return null; });
+  const optional = (loading) => loading.catch((err) => { console.warn(err); return null; });
+  const [outside, greeter] = params.has('view') || stored(ENTERED) ? []
+    : await Promise.all([optional(loadOutside(renderer, bar)), optional(loadCat())]);
   if (context.isContextLost()) return;
-  const intro = outside && createOpening({ renderer, scene, camera, outside, layout, onTick: (dt) => { if (quality.tick(dt)) resize(); } });
+  const intro = outside && createOpening({ renderer, scene, camera, outside, greeter, layout, onTick: (dt) => { if (quality.tick(dt)) resize(); } });
 
   const [{ group, frame, env, addAnnexes }, { live, sample, works: shown, artist, rose }, pet] = await Promise.all([
     loadMuseum(renderer, layout, intro ? intro.progress : bar),
     exhibits({ sample: params.has('works') }),
-    loadCat().catch((err) => { console.warn(err); return null; }), // 猫がいなくても、見学はできる
+    optional(loadCat()), // 猫がいなくても、見学はできる
   ]);
   const count = live && !sample ? shown.length : params.has('works') ? Math.min(200, Math.max(0, Math.floor(Number(params.get('works'))) || 0)) : SAMPLE_COUNT;
   const works = [...Array.from({ length: count }, (_, i) => shown[i % shown.length]), artist];
@@ -413,8 +414,18 @@ function store(key, value) {
 }
 
 // 外観を見せて待ち、「入館する」で玄関まで歩く
-function createOpening({ renderer, scene, camera, outside, layout, onTick }) {
+function createOpening({ renderer, scene, camera, outside, greeter, layout, onTick }) {
   const enter = $('enter');
+  // 扉の右で迎える黒猫。外観といっしょに捨てる。tint は、映り込む空の青で紺色に見えるのを打ち消す
+  const cat = greeter && createCat(greeter, layout.doorCat, outside.env.yard, { light: 1.3, tint: 0xffb878, greets: true });
+  if (cat) {
+    outside.group.add(cat.root);
+    cat.focus(1);
+  }
+  const render = (now, dt) => {
+    if (cat && !calm) cat.update(now / 1000, Math.min(dt, 0.1), camera.position);
+    renderer.render(scene, camera);
+  };
   const look = (v) => {
     camera.position.set(v.x, layout.eye, v.z);
     camera.rotation.set(v.pitch ?? 0, v.yaw, 0);
@@ -423,7 +434,11 @@ function createOpening({ renderer, scene, camera, outside, layout, onTick }) {
   const start = opening(0, outside.view, layout.spawn);
   scene.add(outside.group);
   look(start);
-  renderer.setAnimationLoop(() => renderer.render(scene, camera));
+  let before = performance.now();
+  renderer.setAnimationLoop((now) => {
+    render(now, Math.max(0, (now - before) / 1000));
+    before = now;
+  });
   show('outside');
 
   let loaded = 0;
@@ -479,7 +494,7 @@ function createOpening({ renderer, scene, camera, outside, layout, onTick }) {
         look(s);
         for (const [leaf, turn] of leaves) leaf.rotation.y = turn * s.door * 1.5;
         inside.visible = s.door > 0; // 閉じている間は、壁の上に天窓がはみ出して見えるので出さない
-        renderer.render(scene, camera);
+        render(now, dt);
         onTick(dt);
         if (s.done) resolve();
       });

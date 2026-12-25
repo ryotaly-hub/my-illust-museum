@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { stepWalker } from '../public/js/walker.js';
 import { standAt, freeView } from '../public/js/viewing.js';
 import { belowPortrait } from '../public/js/cat.js';
+import { opening, DURATION } from '../public/js/opening.js';
 
 import { planRooms } from '../public/js/rooms.js';
 
@@ -72,6 +73,17 @@ test('黒猫は、みっちゃんの肖像の下の床にいて、通り抜け�
   assert.ok(!canStand(cat));
   const end = walk({ x: -6, z: cat.z }, { x: -1, z: 0 }, 8);
   assert.ok(end.x > cat.x + 0.4, `猫に重なった: ${end.x}`);
+});
+
+test('オープニングの黒猫は、入口の扉の右に座り、歩く人とぶつからない', () => {
+  const { doorCat } = layout;
+  assert.ok(doorCat.x > 1.3 && doorCat.x < 2.1, '扉の枠と、入口の右の壁の間にいる');
+  assert.ok(doorCat.z > 0.3 && doorCat.z < 1.7, '軒下にいる');
+  const view = JSON.parse(readFileSync(new URL('../public/models/exterior.json', import.meta.url))).view;
+  for (let t = 0; t <= DURATION; t += 0.05) {
+    const s = opening(t, view, layout.spawn);
+    assert.ok(Math.hypot(s.x - doorCat.x, s.z - doorCat.z) > 1, `${t.toFixed(2)} 秒`);
+  }
 });
 
 test('みっちゃんの肖像の前に立つと、下にいる黒猫も画面に入り、スティックと重ならない', () => {

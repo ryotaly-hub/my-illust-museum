@@ -32,17 +32,19 @@ test('100点飾っても、どの部屋でも三角形は 300,000 以下', () =>
     const a = fitArtwork(4, 3, s.maxW, s.maxH);
     return 4 * part('corner') + frameParts(a.w, a.h).edges.reduce((n, e) => n + e.count, 0) * part('edge') + 8;
   };
+  const cat = glb('cat.glb');
+  const pet = (steps) => { // 毛並みは、同じ形を何枚も重ねて見せている
+    const layers = layersFor(steps);
+    return layers === null ? 0 : all(cat) + layers * triangles(cat, cat.nodes.find((n) => n.name === 'fur'));
+  };
   const total = (room) => {
     const steps = roomSteps(plan, room);
-    const cat = glb('cat.glb');
-    const layers = layersFor(steps.get(layout.cat.room)); // 毛並みは、同じ形を何枚も重ねて見せている
-    const pet = layers === null ? 0 : all(cat) + layers * triangles(cat, cat.nodes.find((n) => n.name === 'fur'));
-    return plan.slots.slice(0, 100).filter((s) => steps.get(s.room) <= VISIBLE_STEPS).reduce((n, s) => n + cost(s), shell + pet);
+    return plan.slots.slice(0, 100).filter((s) => steps.get(s.room) <= VISIBLE_STEPS).reduce((n, s) => n + cost(s), shell + pet(steps.get(layout.cat.room)));
   };
   const roses = 100 * part('rose'); // 花は 1 人 1 輪なので、100 人分が同じあたりに集まっても収まるようにする
   for (const room of Object.keys(plan.boxes)) assert.ok(total(room) + roses <= 300000, `${room}: ${total(room)}`);
-  // オープニングでは、外観と玄関を同時に描く
-  const opening = total('entrance') + all(glb('exterior.glb')) + all(glb('exterior_trees.glb'));
+  // オープニングでは、外観と玄関と、扉の横の黒猫を同時に描く
+  const opening = total('entrance') + all(glb('exterior.glb')) + all(glb('exterior_trees.glb')) + pet(1);
   assert.ok(opening <= 300000, `オープニング: ${opening}`);
 });
 

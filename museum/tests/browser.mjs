@@ -452,6 +452,7 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 240000 }, async (t) 
       assert.deepEqual(c.errors, []);
     })),
     t.test('黒猫を読めなくても、入館できる', () => withChrome([], async (c) => {
+      assert.equal(await c.open(noCat.url), 'outside');
       assert.equal(await c.open(`${noCat.url}?view=michan`), 'ready');
     })),
     t.test('館内図で、今いる部屋がわかり、選んだ部屋へ移れる。自動の歩きは残らない', () => withChrome([], async (c) => {

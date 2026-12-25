@@ -175,6 +175,7 @@ PORTRAIT = dict(_slot('michan', 1, MICHAN[0] + H, -3.0, WEST, 1.9, 2.3), y=1.75)
 
 CAT = dict(room='michan', x=MICHAN[0] + H + 0.45, z=-3.3, yaw=math.pi / 2 + 0.3)   # 肖像の下に居ついた黒猫。正面を yaw へ向ける
 CAT_BOX = (-9.7, -9.1, -3.6, -3.0)
+DOOR_CAT = dict(x=1.62, z=0.75, yaw=-0.12)   # オープニングで、扉の右に座って迎える黒猫
 
 
 def _rect(a, b, c, d, **more):
@@ -247,6 +248,7 @@ def layout():
         'slots': SLOTS,
         'portrait': PORTRAIT,
         'cat': CAT,
+        'doorCat': DOOR_CAT,
         'annex': {'step': ANNEX_STEP, 'colliders': _walls([ANNEX], [d for d in DOORS if d['id'] == '4-annex'] + [ANNEX_END]),
                   'slots': ANNEX_SLOTS, 'end': ANNEX_END},
         'rooms': {name: _box(r) for name, r in ROOMS.items()},

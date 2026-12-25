@@ -99,7 +99,7 @@ assets/               画像などの素材（中身は git 管理外）
 - `loader.js` の `patch` と `main.js` の `tonemapping` は Three.js の内部のシェーダーを一部書き換えている。three を上げたら見た目を確認する。
 - **絵を見る仕組み**: 絵か床を押すと、`route.js` の道順（壁の長方形から計算）でそこまで歩く。立つ位置・どの絵の前にいるか・押した先の判定は `viewing.js`、解説と拡大の画面は `caption.js`。解説の大きさ（`style.css` の `.caption`）を変えたら、`viewing.js` の `freeView` も直す。
 - **オープニング**: 外観を先に読み込んで見せ、その間に館内を読み込む。「入館する」で前庭を歩き、扉を通って玄関に着く。動きは `opening.js`（時間だけから決まる計算）、場面の切り替えは `main.js` の `createOpening`。外観と館内は座標が共通で、扉が開くと本物の館内が見える。着いたら外観は捨てる。出すのは同じタブで 1 回だけ（sessionStorage の `museum-entered`）。`?view=` を付けたときと、外観を読めないときは玄関から始まる。
-- **みっちゃんの間の黒猫**: 形と骨は `blender/cat.py`（`--only cat` で数秒）、毛並み・動き・表示の切り替えは `cat.js`、位置は `dims.py` の `CAT` と `CAT_BOX`（変えたら `--only layout`）。来館者を見る・よそ見・しっぽ・耳を動かし、動きを減らす設定では止める。読めなくても入館できる。
+- **みっちゃんの間の黒猫**: 形と骨は `blender/cat.py`（`--only cat` で数秒）、毛並み・動き・表示の切り替えは `cat.js`、位置は `dims.py` の `CAT` と `CAT_BOX`（変えたら `--only layout`）。来館者を見る・よそ見・しっぽ・耳を動かし、動きを減らす設定では止める。読めなくても入館できる。オープニングでは、同じ猫が扉の右で迎える（位置は `DOOR_CAT`、外観といっしょに捨てる）。
 - **館内図**（`map.js`）: 部屋の並びは `layout.json` と `planRooms` から作るので、間取りや部屋の数が変わっても直さなくてよい。
 - **左下のスティック**（パソコンでも出る）: 横はその場で旋回、上下は前後、斜めは曲がりながら進む（`walker.js` の `steer`）。キーボードの A・D・左右の矢印キーは横歩き。
 - 絵のデータは `{ id, title, date, concept, thoughts, image, width, height }`（`width`・`height` は画像の画素数。読み込む前に額の大きさを決めるため）。みっちゃんの紹介は `sample/artist.json`。`date` は `YYYY`・`YYYY-MM`・`YYYY-MM-DD`・空のどれか。サーバー（`worker/`）があれば `api/museum` から、なければ（404）見本の `museum/public/sample/` から読む（`api.js` の `exhibits`）。`thumb` は離れた部屋で使う小さい画像。

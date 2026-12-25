@@ -8,7 +8,7 @@ const BASE = 'models/';
 // 外観と前庭。入館したら dispose() で捨てる
 export async function loadOutside(renderer, onProgress) {
   const data = await (await fetchOk(`${BASE}exterior.json`)).json();
-  const { group, files: [sky], dispose } = await loadScene(renderer, 'exterior', data, [loadTexture(BASE + data.sky.file)], onProgress);
+  const { group, env, files: [sky], dispose } = await loadScene(renderer, 'exterior', data, [loadTexture(BASE + data.sky.file)], onProgress);
   const { azimuth, low, high, scale } = data.sky; // 見える範囲だけを切り出した空。左右 ±azimuth 度、上下 low〜high 度
   const rad = THREE.MathUtils.degToRad;
   const dome = new THREE.Mesh(
@@ -17,7 +17,7 @@ export async function loadOutside(renderer, onProgress) {
   );
   dome.scale.x = -1; // 内側から見ると左右が逆になるので、戻す
   group.add(dome);
-  return { group, view: data.view, dispose };
+  return { group, env, view: data.view, dispose };
 }
 
 export async function loadMuseum(renderer, layout, onProgress) {
@@ -58,6 +58,7 @@ async function loadScene(renderer, name, data, others, onProgress) {
     group.removeFromParent();
     group.traverse((o) => {
       if (!o.isMesh) return;
+      o.skeleton?.dispose();
       o.geometry.dispose();
       for (const v of Object.values(o.material)) if (v?.isTexture) v.dispose();
       o.material.dispose();
