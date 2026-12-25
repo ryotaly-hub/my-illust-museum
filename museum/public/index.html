@@ -23,15 +23,17 @@
     <div class="caption-scroll" id="caption-scroll">
       <div aria-live="polite">
         <h2 id="caption-title"></h2>
-        <p class="caption-date" id="caption-date"></p>
+        <p class="caption-date"><span id="caption-date"></span><span id="caption-roses"></span></p>
       </div>
       <img class="caption-ornament" src="ornament.webp" width="900" height="120" alt="">
       <div class="caption-text" id="caption-text"></div>
     </div>
+    <p class="rose-message" id="rose-message" role="status"></p>
     <div class="caption-buttons">
       <button type="button" id="prev">前の絵</button>
       <button type="button" id="enlarge">大きく見る</button>
       <button type="button" id="next">次の絵</button>
+      <button type="button" class="give" id="give">花を贈る</button>
     </div>
   </section>
   <dialog class="zoom" id="zoom" aria-labelledby="zoom-title">

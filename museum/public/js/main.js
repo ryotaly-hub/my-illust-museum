@@ -1,12 +1,13 @@
 // 美術館の組み立てと描画。
 // 確認用の URL: ?view=entrance|room1〜4|court|small|michan|annex|art でその地点に立つ。?perf で重さの目安を出す。
-// ?works=数 で、飾る絵の数を変える（仮の絵をくり返す）。
+// ?works=数 で、飾る絵の数を変える（仮の絵をくり返す）。?roses=数 で、どの見本の絵にも花を置いておく。
 
 import * as THREE from 'three';
 import { loadMuseum, loadOutside, loadCat } from './loader.js';
 import { hangArtworks, loadFont } from './artworks.js';
 import { createCat, belowPortrait } from './cat.js';
 import { furnish, SIGNS } from './furnish.js';
+import { createRoses } from './roses.js';
 import { planRooms, tour, roomAt, roomSteps } from './rooms.js';
 import { createControls } from './controls.js';
 import { createQuality } from './quality.js';
@@ -91,7 +92,7 @@ async function start(context) {
   if (context.isContextLost()) return;
   const intro = outside && createOpening({ renderer, scene, camera, outside, layout, onTick: (dt) => { if (quality.tick(dt)) resize(); } });
 
-  const [{ group, frame, env, addAnnexes }, { live, sample, works: shown, artist }, pet] = await Promise.all([
+  const [{ group, frame, env, addAnnexes }, { live, sample, works: shown, artist, rose }, pet] = await Promise.all([
     loadMuseum(renderer, layout, intro ? intro.progress : bar),
     exhibits({ sample: params.has('works') }),
     loadCat().catch((err) => { console.warn(err); return null; }), // 猫がいなくても、見学はできる
@@ -104,8 +105,14 @@ async function start(context) {
   addAnnexes(plan.annexes);
   await loadFont([...works.map((w) => w.title), artist.note, ...Object.values(SIGNS)].join(''));
   const hung = hangArtworks(works, slots, frame, env);
+  // 花は 1 人 1 輪。見本の絵に贈った花は、この画面の中だけのもの
+  const gifts = {
+    counts: works.map((w) => (sample ? Math.floor(Number(params.get('roses'))) || 0 : w.roses ?? 0)),
+    mine: sample ? -1 : works.findIndex((w) => w.id && w.id === rose),
+  };
+  const roses = createRoses(frame.getObjectByName('rose'), slots, hung.sizes, gifts.counts.slice(0, count), env);
   const inside = new THREE.Group();
-  inside.add(group, hung.group, furnish(layout, plan, tour(layout, plan), frame, env, count));
+  inside.add(group, hung.group, roses.group, furnish(layout, plan, tour(layout, plan), frame, env, count));
   const cat = pet && createCat(pet, layout.cat, env[layout.cat.room]);
   if (cat) {
     inside.add(cat.root);
@@ -124,6 +131,7 @@ async function start(context) {
   const focus = (name) => {
     const steps = roomSteps(plan, name);
     cat?.focus(steps.get(layout.cat.room));
+    roses.focus(steps);
     return hung.focus(steps);
   };
   await focus(room);
@@ -159,13 +167,32 @@ async function start(context) {
     controls.yaw = end.yaw;
     controls.pitch = end.pitch;
   }
-  const caption = createCaption(works, {
+  // 絵の前に立ったまま、額の下に置いた花へ目を落とす
+  function lookDown(i) {
+    const view = freeView(innerWidth, innerHeight, camera.fov);
+    const away = Math.max(0.5, Math.hypot(pos.x - slots[i].x, pos.z - slots[i].z));
+    const pitch = Math.atan((0.5 - layout.eye) / away) + Math.atan((view.top - view.bottom) * Math.tan((view.fov * Math.PI) / 360));
+    controls.release();
+    guide = i;
+    if (calm) controls.pitch = pitch;
+    else auto.go([{ ...pos }], { yaw: aimFrom(slots[i], pos, view), pitch });
+  }
+  const caption = createCaption(works, gifts, {
     onVisit: (i) => {
       visit(i);
       guide = i;
       turnedAt = performance.now();
     },
     onTurn: (i) => visit(i, true),
+    onGive: async (i) => {
+      if (!sample) await send('PUT', 'rose', { work: works[i].id });
+      if (gifts.mine >= 0) roses.set(gifts.mine, --gifts.counts[gifts.mine]);
+      gifts.mine = i;
+      roses.set(i, ++gifts.counts[i], !calm);
+      roses.focus(roomSteps(plan, room));
+      if (caption.shown === i) lookDown(i);
+      return sample ? '見本の絵なので、この花は記録に残りません。' : 'お気に入りの1輪を贈りました。';
+    },
     onZoom: (open) => {
       controls.release();
       controls.paused = open;
@@ -324,6 +351,7 @@ async function start(context) {
     caption.show(auto.active ? guide : facing(pos, controls.yaw, slots, caption.shown, colliders));
     if (caption.shown >= 0) root.classList.add('walked'); // 絵の前まで来られたら、操作の案内は消す
     if (cat?.root.visible && !calm) cat.update(now / 1000, Math.min(dt, 0.1), camera.position);
+    roses.update(Math.min(dt, 0.1));
     if (eyes) {
       eyes.root.visible = hung.shows(portrait);
       if (eyes.root.visible) eyes.update(Math.min(dt, 0.1), gaze(), spinner.turns);

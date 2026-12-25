@@ -19,9 +19,9 @@ async function body(request) {
 }
 
 const url = (key) => (key ? `images/${key}` : '');
-const publicWork = ({ id, title, date, concept, thoughts, image, thumb, width, height }) => (
-  { id, title, date, concept, thoughts, image: url(image), thumb: url(thumb), width, height });
-const allWorks = async (env) => (await env.DB.prepare('SELECT * FROM works ORDER BY position').all()).results;
+const publicWork = ({ id, title, date, concept, thoughts, image, thumb, width, height, roses }) => (
+  { id, title, date, concept, thoughts, image: url(image), thumb: url(thumb), width, height, roses });
+const allWorks = async (env) => (await env.DB.prepare('SELECT *, (SELECT COUNT(*) FROM roses WHERE work = works.id) AS roses FROM works ORDER BY position').all()).results;
 const artistOf = async (env) => JSON.parse(await env.DB.prepare("SELECT value FROM settings WHERE key = 'artist'").first('value') ?? 'null');
 
 // ---------- 画像 ----------
@@ -109,7 +109,10 @@ async function saveWork(env, id, data) {
 }
 
 async function removeWork(env, id) {
-  const old = await env.DB.prepare('DELETE FROM works WHERE id = ? RETURNING image, thumb, original').bind(id).first();
+  const [{ results: [old] }] = await env.DB.batch([
+    env.DB.prepare('DELETE FROM works WHERE id = ? RETURNING image, thumb, original').bind(id),
+    env.DB.prepare('DELETE FROM roses WHERE work = ?').bind(id), // 贈った人は、別の絵にまた贈れる
+  ]);
   if (old) await removeImages(env, Object.values(old));
   return json({ ok: true });
 }
@@ -130,6 +133,32 @@ async function saveArtist(env, { title, about }) {
   return json({ ok: true });
 }
 
+// ---------- 花 ----------
+
+// 花を 1 人 1 輪にするための番号。館内を開いたときに渡す（贈るときに渡すと、送り直しで 2 輪になりうる）。
+// shortcut: Cookie を消せば、また贈れる。URL を知る人だけの美術館なので、いたずらが起きてから考える
+const visitorOf = (request) => /(?:^|;\s*)visitor=([0-9a-f-]{36})(?:;|$)/.exec(request.headers.get('Cookie') ?? '')?.[1];
+
+async function museum(request, env) {
+  const known = visitorOf(request);
+  const visitor = known ?? crypto.randomUUID();
+  const [works, artist, rose] = await Promise.all([
+    allWorks(env), artistOf(env), known ? env.DB.prepare('SELECT work FROM roses WHERE visitor = ?').bind(known).first('work') : null]);
+  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : '';
+  return json({ works: works.map(publicWork), artist, rose }, 200, {
+    'Set-Cookie': `visitor=${visitor}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${400 * 86400}${secure}` }); // 400 日はブラウザの上限
+}
+
+// 贈る。もう贈っていれば、その 1 輪を移す
+async function giveRose(request, env, { work }) {
+  const visitor = visitorOf(request);
+  if (!visitor) throw fail(400, 'Cookie を使えない設定なので、花を贈れません');
+  const given = await env.DB.prepare('INSERT INTO roses SELECT ?, id FROM works WHERE id = ? ON CONFLICT (visitor) DO UPDATE SET work = excluded.work RETURNING work')
+    .bind(visitor, String(work)).first();
+  if (!given) throw fail(404, 'この絵は見つかりませんでした。開き直してください');
+  return json({ ok: true });
+}
+
 // ---------- 振り分け ----------
 
 async function route(request, env, ctx) {
@@ -137,11 +166,12 @@ async function route(request, env, ctx) {
   const at = `${request.method} ${pathname}`;
   const image = /^GET \/images\/([\w-]+)$/.exec(at);
   if (image) return showImage(request, env, image[1]);
-  if (at === 'GET /api/museum') return json({ works: (await allWorks(env)).map(publicWork), artist: await artistOf(env) });
+  if (at === 'GET /api/museum') return museum(request, env);
 
   const origin = request.headers.get('Origin');
   if (request.method !== 'GET' && origin && new URL(origin).host !== host) throw fail(403, 'このページからは操作できません');
   if (at === 'POST /api/login') return json({ ok: true }, 200, { 'Set-Cookie': await login(request, env, (await body(request)).password) });
+  if (at === 'PUT /api/rose') return giveRose(request, env, await body(request));
   if (at === 'POST /api/logout') return json({ ok: true }, 200, { 'Set-Cookie': LOGOUT });
 
   if (!(await isLoggedIn(request, env))) throw fail(401, 'ログインしてください');

@@ -113,6 +113,30 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 240000 }, async (t) 
       assert.deepEqual(await at(c), a);
       assert.ok(a.x > -1, `絵の前まで行ってしまった ${a.x}`);
     })),
+    t.test('花は1人1輪だと知らせてから贈る。別の絵へ移せる。紹介には贈れない', () => withChrome([], async (c) => {
+      const give = () => c.evaluate(`(() => { const b = document.getElementById('give'); b.click(); return b.textContent; })()`);
+      const seen = () => c.evaluate(`['give', 'caption-roses', 'rose-message'].map((id) => document.getElementById(id).textContent)`);
+      await c.open(`${normal.url}?view=art&perf`, { width: 390, height: 780, mobile: true });
+      assert.ok(await until(async () => await captionTitle(c) === 'しあわせサイクリング', 4000));
+      await give();
+      assert.deepEqual(await seen(), ['ここに贈る', '', '贈れるのは1人1輪。あとで移せます。']);
+      await give();
+      assert.ok(await until(async () => (await seen())[1] === 'バラ 1輪', 2000), '贈れない');
+      assert.deepEqual(await seen(), ['贈りました', 'バラ 1輪', '見本の絵なので、この花は記録に残りません。']);
+      const [cap, buttons] = await c.evaluate(`['#caption', '.caption-buttons'].map((s) => document.querySelector(s)).map((e) => ({ right: e.getBoundingClientRect().right, inner: e.scrollWidth, width: e.clientWidth }))`);
+      assert.ok(cap.right <= 390 && buttons.inner <= buttons.width, JSON.stringify([cap, buttons]));
+      await sleep(1500);
+      assert.equal(await captionTitle(c), 'しあわせサイクリング', '花を見下ろしても、解説は出したまま');
+      await c.evaluate('document.getElementById("next").click()');
+      assert.ok(await until(async () => await captionTitle(c) === 'キリンのティータイム', 12000));
+      assert.deepEqual(await seen(), ['花を移す', '', '']);
+      await give();
+      assert.ok(await until(async () => (await seen())[1] === 'バラ 1輪', 2000), '移せない');
+      await c.evaluate('document.getElementById("prev").click()');
+      assert.ok(await until(async () => await captionTitle(c) === 'しあわせサイクリング', 12000));
+      assert.deepEqual(await seen(), ['花を移す', '', ''], '前の絵から花が消えていない');
+      assert.deepEqual(c.errors, []);
+    })),
     t.test('床を押すとそこまで歩き、なぞっただけでは歩かない', () => withChrome([], async (c) => {
       await c.open(`${normal.url}?view=entrance&perf`, { width: 1000, height: 563 });
       await sleep(700);
@@ -164,6 +188,7 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 240000 }, async (t) 
       assert.ok(await until(async () => await captionTitle(c) === 'みっちゃん', 9000));
       assert.ok(await until(async () => /自己紹介/.test(await c.evaluate('document.getElementById("caption").innerText')), 2000));
       assert.equal(await c.evaluate('getComputedStyle(document.querySelector(".caption-buttons")).display'), 'none');
+      assert.equal(await c.evaluate('document.getElementById("caption-roses").textContent'), '');
       await click(c, 390, 280);
       assert.equal(await c.evaluate('document.getElementById("zoom").open'), false);
       assert.deepEqual(c.errors, []);

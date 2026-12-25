@@ -26,6 +26,7 @@ import exterior  # noqa: E402
 import frame  # noqa: E402
 import images  # noqa: E402
 import materials  # noqa: E402
+import rose  # noqa: E402
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--out', required=True)
@@ -70,7 +71,7 @@ if args.only in (None, 'cat'):
 mats = materials.make_all()
 
 if args.only in (None, 'frame'):
-    parts = frame.build(mats)
+    parts = [*frame.build(mats), rose.build()]
     bake.export(parts, out / 'frame.glb')
     for obj in parts:
         bpy.data.objects.remove(obj)

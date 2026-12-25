@@ -39,7 +39,8 @@ test('100点飾っても、どの部屋でも三角形は 300,000 以下', () =>
     const pet = layers === null ? 0 : all(cat) + layers * triangles(cat, cat.nodes.find((n) => n.name === 'fur'));
     return plan.slots.slice(0, 100).filter((s) => steps.get(s.room) <= VISIBLE_STEPS).reduce((n, s) => n + cost(s), shell + pet);
   };
-  for (const room of Object.keys(plan.boxes)) assert.ok(total(room) <= 300000, `${room}: ${total(room)}`);
+  const roses = 100 * part('rose'); // 花は 1 人 1 輪なので、100 人分が同じあたりに集まっても収まるようにする
+  for (const room of Object.keys(plan.boxes)) assert.ok(total(room) + roses <= 300000, `${room}: ${total(room)}`);
   // オープニングでは、外観と玄関を同時に描く
   const opening = total('entrance') + all(glb('exterior.glb')) + all(glb('exterior_trees.glb'));
   assert.ok(opening <= 300000, `オープニング: ${opening}`);

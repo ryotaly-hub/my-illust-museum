@@ -5,8 +5,9 @@ import { captionOf } from './viewing.js';
 const $ = (id) => document.getElementById(id);
 
 // works の最後に、みっちゃんの紹介（about のある物）を入れてよい。前後の絵と拡大のボタンは出ない
+// gifts … { counts: 絵ごとの花の数, mine: 自分が花を贈った絵（なければ -1） }。onGive(番号): 花を贈るか移して、gifts を直す。知らせる文を返す
 // onVisit(番号): その絵の前へ行く。onZoom(開いているか): 拡大の開け閉め。onTurn(番号): 拡大したまま別の絵へ移った
-export function createCaption(works, { onVisit, onZoom, onTurn }) {
+export function createCaption(works, gifts, { onVisit, onZoom, onTurn, onGive }) {
   const box = $('caption');
   const text = $('caption-text');
   const scroll = $('caption-scroll');
@@ -15,6 +16,10 @@ export function createCaption(works, { onVisit, onZoom, onTurn }) {
   let zoomed = -1; // 拡大している絵
   let openedAt = 0;
 
+  const give = $('give');
+  let asked = false;   // 1 人 1 輪だと知らせたか。最初の 1 輪だけ、知らせてからもう一度押してもらう
+  let sending = false;
+
   const count = works.filter((work) => !work.about).length;
   const setEnds = (prev, next, i) => {
     prev.disabled = i <= 0;
@@ -22,6 +27,29 @@ export function createCaption(works, { onVisit, onZoom, onTurn }) {
   };
   // 続きがあるときだけ、下をぼかして知らせる
   const markMore = () => scroll.classList.toggle('more', scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - 2);
+
+  function showRoses(message) {
+    const n = gifts.counts[shown];
+    $('caption-roses').textContent = n && shown < count ? `バラ ${n}輪` : '';
+    const given = gifts.mine === shown;
+    give.textContent = given ? '贈りました' : gifts.mine >= 0 ? '花を移す' : asked ? 'ここに贈る' : '花を贈る';
+    give.disabled = given || sending;
+    if (message !== undefined) $('rose-message').textContent = message;
+    markMore();
+  }
+  async function present() {
+    const i = shown;
+    if (gifts.mine < 0 && !asked) {
+      asked = true;
+      showRoses('贈れるのは1人1輪。あとで移せます。');
+      return;
+    }
+    sending = true;
+    showRoses('');
+    const message = await onGive(i).catch((err) => (err.status === 0 ? '通信できませんでした。もう一度押してください。' : err.message));
+    sending = false;
+    showRoses(i === shown ? message : undefined);
+  }
 
   function show(i) {
     if (i === shown) return;
@@ -40,6 +68,8 @@ export function createCaption(works, { onVisit, onZoom, onTurn }) {
       p.textContent = body;
       return [h, p];
     }));
+    asked = false;
+    showRoses('');
     scroll.scrollTop = 0;
     scroll.tabIndex = scroll.scrollHeight > scroll.clientHeight ? 0 : -1;
     markMore();
@@ -71,6 +101,7 @@ export function createCaption(works, { onVisit, onZoom, onTurn }) {
   addEventListener('resize', markMore);
   $('prev').addEventListener('click', () => onVisit(shown - 1));
   $('next').addEventListener('click', () => onVisit(shown + 1));
+  give.addEventListener('click', present);
   $('enlarge').addEventListener('click', () => open(shown));
   $('zoom-prev').addEventListener('click', () => turn(-1));
   $('zoom-next').addEventListener('click', () => turn(1));

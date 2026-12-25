@@ -31,7 +31,7 @@ const titles = async () => (await call('GET', '/api/museum', { as: '' })).data.w
 test('サーバー', async (t) => {
   await t.test('最初は 0 点。ログインしていないと、直せないし見えない', async () => {
     const r = await call('GET', '/api/museum', { as: '' });
-    assert.deepEqual([r.status, r.data], [200, { works: [], artist: null }]);
+    assert.deepEqual([r.status, r.data], [200, { works: [], artist: null, rose: null }]);
     for (const [method, path] of [['GET', '/api/admin'], ['PUT', '/api/works/a'], ['DELETE', '/api/works/a'], ['PUT', '/api/order'], ['PUT', '/api/artist'], ['POST', '/api/password'], ['POST', '/api/images?kind=full']]) {
       assert.equal((await call(method, path, { as: '', body: method === 'GET' ? undefined : {} })).status, 401, path);
       assert.equal((await call(method, path, { as: 'session=9999999999999.abcd', body: method === 'GET' ? undefined : {} })).status, 401, path);
@@ -72,7 +72,7 @@ test('サーバー', async (t) => {
     await call('PUT', '/api/works/w4', { body: await newWork({ title: 'ぞう', date: '2023-12-31' }) });
     assert.deepEqual(await titles(), ['きりん', 'ねこ', 'ぞう', '不明']);
     const work = (await call('GET', '/api/museum', { as: '' })).data.works[1];
-    assert.deepEqual(work, { id: 'w1', title: 'ねこ', date: '2024', concept: '<b>太字</b>', thoughts: '', image: `images/${first.image}`, thumb: `images/${first.thumb}`, width: 1200, height: 900 });
+    assert.deepEqual(work, { id: 'w1', title: 'ねこ', date: '2024', concept: '<b>太字</b>', thoughts: '', image: `images/${first.image}`, thumb: `images/${first.thumb}`, width: 1200, height: 900, roses: 0 });
     const image = await call('GET', `/${work.image}`, { as: '' });
     assert.equal(image.headers.get('Content-Type'), 'image/webp');
     assert.match(image.headers.get('X-Robots-Tag'), /noindex/);
@@ -95,6 +95,34 @@ test('サーバー', async (t) => {
     await call('PUT', '/api/works/w1', { body: await newWork({ title: 'ねこ4' }) });
     assert.equal((await call('GET', `/${before.image}`)).status, 404);
     assert.equal((await call('GET', `/${before.original}`)).status, 404);
+  });
+
+  await t.test('花は1人1輪。別の絵へ移すと、前の絵からは消える。絵が消えたら、また贈れる', async () => {
+    const enter = async () => (await call('GET', '/api/museum', { as: '' })).headers.get('Set-Cookie');
+    const give = (as, work) => call('PUT', '/api/rose', { as, body: { work } });
+    const look = async (as) => { const { works, rose } = (await call('GET', '/api/museum', { as })).data; return [works.map((x) => x.roses), rose]; }; // w2, w1, w4, w3 の順
+    const header = await enter();
+    assert.match(header, /^visitor=[0-9a-f-]{36}; .*HttpOnly.*SameSite=Strict/);
+    const [a, b] = [header, await enter()].map((h) => h.split(';')[0]);
+    assert.notEqual(a, b);
+    assert.equal((await call('GET', '/api/museum', { as: a })).headers.get('Set-Cookie').split(';')[0], a, '来るたびに同じ番号を延ばす');
+
+    for (let i = 0; i < 2; i++) assert.equal((await give(a, 'w1')).status, 200);
+    assert.equal((await give(b, 'w1')).status, 200);
+    assert.deepEqual(await look(a), [[0, 2, 0, 0], 'w1']);
+    await give(a, 'w2');
+    assert.deepEqual(await look(a), [[1, 1, 0, 0], 'w2']);
+    assert.deepEqual((await call('GET', '/api/admin')).data.works.map((x) => x.roses), [1, 1, 0, 0]);
+
+    assert.equal((await give(a, 'nothing')).status, 404);
+    assert.deepEqual((await look(a))[1], 'w2', '贈れなかったときは、前の花が残る');
+    for (const as of ['', 'visitor=1']) assert.equal((await give(as, 'w1')).status, 400, 'Cookie が使えないと、何輪でも贈れてしまう');
+    assert.equal((await call('PUT', '/api/rose', { as: a, body: { work: 'w1' }, headers: { Origin: 'https://example.com' } })).status, 403);
+
+    await call('PUT', '/api/works/w9', { body: await newWork({ title: 'すぐ消す', date: '1990' }) });
+    await give(b, 'w9');
+    await call('DELETE', '/api/works/w9');
+    assert.deepEqual(await look(b), [[1, 0, 0, 0], null]);
   });
 
   await t.test('並べ替え。数が合わないときは断る。あとから足しても、手で決めた順は崩れない', async () => {

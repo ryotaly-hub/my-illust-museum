@@ -31,5 +31,5 @@ export async function exhibits({ sample = false } = {}) {
   };
   const [live, portrait] = await Promise.all([sample ? null : get('api/museum'), get('sample/artist.json')]); // 肖像の画像は、まだ見本のまま
   const empty = !live?.works.length;
-  return { live: !!live, sample: empty, works: empty ? await get('sample/works.json') : live.works, artist: { ...portrait, ...live?.artist } };
+  return { live: !!live, sample: empty, works: empty ? await get('sample/works.json') : live.works, rose: live?.rose ?? null, artist: { ...portrait, ...live?.artist } };
 }

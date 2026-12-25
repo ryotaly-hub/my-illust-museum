@@ -266,5 +266,30 @@ test('管理画面', async (t) => {
     await login();
     await until(`location.pathname === '/admin' && $('home') && !$('home').hidden`);
   });
+
+  await t.test('館内で贈った花が、サーバーと管理画面の本数に出る。開き直しても残り、通信が切れたら花は動かない', async () => {
+    const ready = `document.documentElement.dataset.state === 'ready' && $('caption').classList.contains('open')`;
+    const counts = async () => (await museum()).works.map((x) => x.roses);
+    const none = await counts();
+    await go('?view=art');
+    await until(ready, 15000);
+    await press('give');
+    await press('give');
+    await until(`$('caption-roses').textContent === 'バラ 1輪' && $('give').disabled`);
+    assert.deepEqual(await counts(), none.with(0, 1));
+    await go('?view=art');
+    await until(ready, 15000);
+    assert.deepEqual(await run(`return [$('caption-roses').textContent, $('give').textContent, $('give').disabled]`), ['バラ 1輪', '贈りました', true]);
+    await press('next');
+    await until(`$('give').textContent === '花を移す'`);
+    await run(`window.fetch = () => Promise.reject(new TypeError('offline'))`);
+    await press('give');
+    await until(`$('rose-message').textContent.includes('通信できませんでした')`);
+    assert.deepEqual(await run(`return [$('caption-roses').textContent, $('give').textContent, $('give').disabled]`), ['', '花を移す', false]);
+    assert.deepEqual(await counts(), none.with(0, 1));
+    await go('admin');
+    await until(`document.querySelector('#works .roses')`);
+    assert.deepEqual(await run(`return [...document.querySelectorAll('#works .roses')].map((e) => e.textContent)`), ['バラ 1輪']);
+  });
   assert.deepEqual(c.errors, []);
 });

@@ -48,6 +48,7 @@ legend { padding: 0; margin-bottom: .25rem; font-size: .9rem; font-weight: 700; 
 .works .text { grid-area: text; min-width: 0; }
 .works b { display: block; line-height: 1.4; overflow-wrap: anywhere; }
 .works time { font-size: .82rem; color: #6f604d; }
+.works .roses { margin-left: 1em; font-size: .82rem; font-weight: 700; color: #a3202f; }
 .works .buttons { grid-area: buttons; display: flex; gap: .4rem; }
 .works .buttons button { flex: 1; min-height: 44px; padding: 0 .2em; font-size: .85rem; white-space: nowrap; }
 

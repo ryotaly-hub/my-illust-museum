@@ -100,9 +100,11 @@ html:not([data-state="ready"]) :is(.stick, .hint, .map-open, .caption) { visibil
 .caption { --edge: 16px; position: fixed; right: calc(var(--edge) + env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); box-sizing: border-box; width: min(340px, 40vw); max-height: calc(100dvh - 2 * var(--edge)); display: flex; flex-direction: column; gap: .7rem; padding: 1.3rem 1.4rem 1.1rem; background: linear-gradient(#fdfbf6, #fdfbf6) padding-box, linear-gradient(135deg, #c08a45, #a56f30 45%, #b9823d 60%, #9c682b) border-box; border: 5px solid transparent; outline: 1px solid #d9c7a6; outline-offset: -11px; box-shadow: 0 10px 34px rgba(50, 38, 22, .28); opacity: 0; visibility: hidden; transition: opacity .35s, visibility .35s; }
 .caption.open { opacity: 1; visibility: visible; }
 .caption h2 { margin: 0; text-align: center; font-size: 1.3rem; font-weight: 700; line-height: 1.4; letter-spacing: -.02em; overflow-wrap: anywhere; }
-.caption-date { margin: .1rem 0 0; text-align: center; font-size: .85rem; color: #6f604d; }
+.caption-date { margin: .1rem 0 0; display: flex; justify-content: center; gap: 1em; font-size: .85rem; color: #6f604d; }
 .caption-ornament { flex: none; display: block; width: min(100%, 250px); height: auto; margin: -.2rem auto; }
-.caption-date:empty, .caption-text:empty { display: none; }
+.caption-date span:empty, .caption-text:empty, .rose-message:empty { display: none; }
+#caption-roses { color: #a3202f; font-weight: 700; }
+.rose-message { margin: 0; text-align: center; font-size: .82rem; line-height: 1.5; color: #8c1c2a; }
 .caption-scroll { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: inherit; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; } /* 題名が長くても、文まで送って読める */
 .caption-scroll > * { flex: none; }
 .caption-scroll.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 2.4em), transparent); mask-image: linear-gradient(#000 calc(100% - 2.4em), transparent); }
@@ -110,10 +112,13 @@ html:not([data-state="ready"]) :is(.stick, .hint, .map-open, .caption) { visibil
 .caption-text p { margin: 0 0 .9rem; font-size: .95rem; white-space: pre-line; overflow-wrap: anywhere; }
 .caption-text p:last-child { margin-bottom: 0; }
 .caption-buttons { display: flex; gap: .4rem; }
-.about .caption-buttons { display: none; }
+.about :is(.caption-buttons, .rose-message) { display: none; }
 .caption button, .zoom button { font: inherit; font-size: .85rem; font-weight: 700; min-height: 44px; padding: 0 .8em; border: 1px solid #c9b896; border-radius: 3px; background: none; color: #5d451c; white-space: nowrap; cursor: pointer; }
 .caption button { flex: 1; padding: 0 .2em; }
-.caption button:hover:enabled, .zoom button:hover:enabled { background: #f1e8d6; }
+.caption .give { background: #a3202f; border-color: #a3202f; color: #fff; }
+.caption .give:hover:enabled { background: #86182a; }
+.caption .give:disabled { opacity: 1; background: none; color: #a3202f; }
+.caption button:not(.give):hover:enabled, .zoom button:hover:enabled { background: #f1e8d6; }
 .caption button:disabled, .zoom button:disabled { opacity: .35; cursor: default; }
 .caption :focus-visible, .zoom :focus-visible { outline: 3px solid #8f6b32; outline-offset: 2px; }
 

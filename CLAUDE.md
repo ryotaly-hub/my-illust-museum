@@ -83,7 +83,7 @@ assets/               画像などの素材（中身は git 管理外）
 
 `http://localhost:3001/museum/` で開く。今の美術館（`public/`）とは別に動き、GitHub Pages には含まれない。
 
-- **建物は Blender のスクリプトで作る**（`museum/blender/`）。`.blend` は保存しない。寸法と絵の位置は `dims.py`、形は `building.py`（館内）と `exterior.py`（外観と前庭）、質感は `materials.py`、額は `frame.py`、光と書き出しは `bake.py`。
+- **建物は Blender のスクリプトで作る**（`museum/blender/`）。`.blend` は保存しない。寸法と絵の位置は `dims.py`、形は `building.py`（館内）と `exterior.py`（外観と前庭）、質感は `materials.py`、額は `frame.py`、贈る花は `rose.py`（額といっしょに `--only frame` で書き出す）、光と書き出しは `bake.py`。
   1. 初回だけ `bash museum/blender/fetch-textures.sh`（素材の出どころは `museum/blender/SOURCES.md`）
   2. `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P museum/blender/build.py -- --out museum/public/models --quality final`
   - `--quality draft` は確認用で 2〜4 分、`final` は 10 分前後。`--only building|frame|exterior|cat` でその部分だけ、`--bake 名前,名前` でその物だけ焼き直す。`--reference docs/reference` で見本画像も描く。
@@ -103,8 +103,9 @@ assets/               画像などの素材（中身は git 管理外）
 - **館内図**（`map.js`）: 部屋の並びは `layout.json` と `planRooms` から作るので、間取りや部屋の数が変わっても直さなくてよい。
 - **左下のスティック**（パソコンでも出る）: 横はその場で旋回、上下は前後、斜めは曲がりながら進む（`walker.js` の `steer`）。キーボードの A・D・左右の矢印キーは横歩き。
 - 絵のデータは `{ id, title, date, concept, thoughts, image, width, height }`（`width`・`height` は画像の画素数。読み込む前に額の大きさを決めるため）。みっちゃんの紹介は `sample/artist.json`。`date` は `YYYY`・`YYYY-MM`・`YYYY-MM-DD`・空のどれか。サーバー（`worker/`）があれば `api/museum` から、なければ（404）見本の `museum/public/sample/` から読む（`api.js` の `exhibits`）。`thumb` は離れた部屋で使う小さい画像。
-- 確認用の URL: `?view=entrance|room1〜room4|court|small|michan|annex|art` でその地点に立つ。`?works=数` で飾る絵の数を変える（仮の絵のくり返し。何も付けないと 28 点）。`?perf` で重さの目安を出す。
+- 確認用の URL: `?view=entrance|room1〜room4|court|small|michan|annex|art` でその地点に立つ。`?works=数` で飾る絵の数を変える（仮の絵のくり返し。何も付けないと 28 点）。`?roses=数` で見本の絵に花を置いておく。`?perf` で重さの目安を出す。
 - **肖像の目とログインの入口**（`eyes.js`）: 瞳はカーソルや指を追う。肖像の正面で、顔の中心（両目の間）のまわりを 10 周すると目を回し、ログインの画面（`#login`）が出る。隠し扉であって鍵ではない（鍵はサーバーが確かめるパスワード）。ログインが続いていれば、聞かずに管理画面へ移る。肖像の画像は瞳を消したものを使い、`artist.json` の `eyes`（目の中心と半径）と `pupil`（瞳の画像と半径）で重ねる。どれも絵の横幅を 1 とした、左上からの値。`eyes` がなければ、ふつうの絵として飾る。
+- **花を贈る**: 1 人 1 輪で、別の絵へ移せる。ボタンは `caption.js`、床に並べるのは `roses.js`（30 輪まで。それより多い分は本数だけ）。「1 人」は端末ごとで、館内を開いたときにサーバーが渡す Cookie（`visitor`）で見分ける。記録は D1 の `roses`。見本の絵に贈った花は、その画面の中だけで記録しない。
 - `museum/public/sample/` の絵は仮のもの。リポジトリは公開なので、本物の絵や個人情報は入れない。
 
 ## 3D 美術館のサーバーと管理画面（worker/）

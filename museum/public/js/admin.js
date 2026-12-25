@@ -99,6 +99,7 @@ function renderList() {
     const time = document.createElement('time');
     time.textContent = formatDate(work.date) || '作成日は不明';
     text.append(title, time);
+    if (work.roses) text.append(Object.assign(document.createElement('span'), { className: 'roses', textContent: `バラ ${work.roses}輪` }));
     const buttons = document.createElement('div');
     buttons.className = 'buttons';
     const [up, down, edit] = [button('前へ', () => shift(i, -1)), button('後ろへ', () => shift(i, 1)), button('直す', () => openEditor(work))];

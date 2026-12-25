@@ -19,3 +19,6 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS uploads (key TEXT PRIMARY KEY, at INTEGER NOT NULL);
 -- パスワードの間違い
 CREATE TABLE IF NOT EXISTS attempts (who TEXT PRIMARY KEY, count INTEGER NOT NULL, at INTEGER NOT NULL);
+-- 絵に贈られた花。1 人 1 輪（visitor は、端末の Cookie に入れた番号）
+CREATE TABLE IF NOT EXISTS roses (visitor TEXT PRIMARY KEY, work TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS roses_work ON roses (work);
