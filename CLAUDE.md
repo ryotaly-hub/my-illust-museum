@@ -16,6 +16,8 @@
 - **テスト**: `npm test`（= `bash test.sh`）。サーバーを自動で起動し、curl でエンドポイントを叩いて期待値と比較する。`curl` と `jq` が必要。
   - **注意**: `test.sh` は最初にポート 3001 のプロセスを `kill -9` する。
   - 新しいエンドポイントを追加したら、`test.sh` に `assert_eq` を追加する。
+  - `npm test` は 3D 美術館（`museum/`）の計算と書き出し結果のテスト（`npm run test:museum`）も続けて実行する。
+- **3D 美術館をブラウザで確認するテスト**: `npm run test:museum:browser`（手元の Chrome を画面なしで動かす。CI では動かさない）
 
 ## ディレクトリ構造
 
@@ -34,6 +36,8 @@ public/opening.js     オープニング（最新 5 枚が奥から手前へ →
 public/admin.js       作品の登録画面（歯車 → パスワード → 登録・編集・並べ替え・削除）
 public/icons/gear.webp 歯車アイコン（generate-illustration で生成）
 public/frames/        額の画像（portrait-1〜5 / landscape-1〜5 の .webp）と frames.json（画像サイズと窓までの太さ = slice [上,右,下,左]）
+museum/               3D 美術館（作り替え中の試作。下の「3D 美術館」の節）
+scripts/vendor-three.js Three.js の使うファイルだけを museum/public/vendor/ に写す（three を上げたら実行）
 test.sh               curl ベースの API テスト
 docs/                 仕様・メモ・参考資料（中身は git 管理外）
 assets/               画像などの素材（中身は git 管理外）
@@ -73,6 +77,21 @@ assets/               画像などの素材（中身は git 管理外）
 - 表示は 3 つ：`walk`（廊下）→ `focus`（正面）→ `zoom`（拡大）。拡大のカメラ距離は `zoomCamera` で、マットと `object-fit: contain` を考慮した絵そのものの大きさが画面（余白 12px・下のタイトル帯 56px を除く）に収まるように決める。
 - 画面の参照はすべて相対パス（GitHub Pages ではサイトが /my-illust-museum/ の下に置かれるため）。`admin.js` の API だけは手元専用なので絶対パスのまま。
 - 見た目を変えたら、ブラウザで正面表示・廊下・その途中のアニメーションを実際に確認すること。
+
+## 3D 美術館（museum/。作り替え中の試作）
+
+`http://localhost:3001/museum/` で開く。今の美術館（`public/`）とは別に動き、GitHub Pages には含まれない。
+
+- **建物は Blender のスクリプトで作る**（`museum/blender/`）。`.blend` は保存しない。寸法と絵の位置は `dims.py`、形は `building.py`、質感は `materials.py`、額は `frame.py`、光と書き出しは `bake.py`。
+  1. 初回だけ `bash museum/blender/fetch-textures.sh`（素材の出どころは `museum/blender/SOURCES.md`）
+  2. `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P museum/blender/build.py -- --out museum/public/models --quality final`
+  - `--quality draft` は確認用で 1〜2 分、`final` は 10 分前後。`--only building|frame` で片方だけ、`--bake 名前,名前` でその物だけ焼き直す。`--reference docs/reference` で見本画像も描く。
+  - 出力（`museum/public/models/`）は手で直さない。
+- **光は焼き付けてある**。ブラウザには光源がない。壁や天窓を動かしたら書き出し直す。絵と額はブラウザ側（`artworks.js`）で飾るので、絵の追加では書き出し直さなくてよい。
+- 額の寸法 `RAIL`・`CORNER`・`EDGE` は `dims.py` と `museum/public/js/fit.js` の両方にある（ずれるとテストが失敗する）。
+- `loader.js` の `patch` と `main.js` の `tonemapping` は Three.js の内部のシェーダーを一部書き換えている。three を上げたら見た目を確認する。
+- 確認用の URL: `?view=entrance|room1|art` でその地点に立つ。`?perf` で重さの目安を出す。
+- `museum/public/sample/` の絵は仮のもの。リポジトリは公開なので、本物の絵や個人情報は入れない。
 
 ## 資料の保存場所
 
