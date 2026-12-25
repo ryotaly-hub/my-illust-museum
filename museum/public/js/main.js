@@ -10,7 +10,7 @@ import { planRooms, tour, roomAt, roomSteps } from './rooms.js';
 import { createControls } from './controls.js';
 import { createQuality } from './quality.js';
 import { stepWalker, inputDir, steer } from './walker.js';
-import { standAt, facing, pick } from './viewing.js';
+import { standAt, aimFrom, freeView, facing, pick } from './viewing.js';
 import { findPath, createAutoWalk } from './route.js';
 import { createCaption } from './caption.js';
 
@@ -106,22 +106,12 @@ async function start(context) {
 
   // 絵を見る：押すと正面まで歩き、解説を出す。その絵をもう一度押すと拡大する
   const auto = createAutoWalk();
-  // 解説と操作の丸でふさがる割合。style.css の .caption の大きさに合わせる
-  function freeView() {
-    const tall = camera.aspect < 1;
-    const touch = matchMedia('(pointer: coarse)').matches;
-    return {
-      fov: camera.fov, aspect: camera.aspect,
-      left: !tall && touch ? 150 / innerWidth : 0,
-      right: tall ? 0 : (Math.min(340, innerWidth * 0.4) + 24) / innerWidth,
-      top: tall ? 0.38 : 0,
-      bottom: tall && touch ? 0.2 : 0,
-    };
-  }
   function visit(i, jump = calm) {
-    const end = standAt(slots[i], hung.sizes[i], freeView(), layout.eye);
+    const view = freeView(innerWidth, innerHeight, camera.fov);
+    const end = standAt(slots[i], hung.sizes[i], view, layout.eye);
     const path = findPath(pos, end, colliders);
     if (!path) return;
+    end.yaw = aimFrom(slots[i], path.at(-1), view); // ベンチなどでふさがっていると、少しずれた所に立つ
     controls.release();
     if (!jump) {
       auto.go(path, end, colliders);

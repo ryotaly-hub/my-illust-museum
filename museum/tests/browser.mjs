@@ -86,7 +86,7 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 180000 }, async (t) 
       assert.ok(await until(async () => /2023年11月[\s\S]*コンセプト[\s\S]*込めた思い/.test(await c.evaluate('document.getElementById("caption").innerText')), 2000), '解説の中身が見えない');
       assert.equal(await c.evaluate('document.getElementById("prev").disabled'), false);
 
-      await click(c, 310, 280);
+      await click(c, 390, 280);
       assert.equal(await c.evaluate('document.getElementById("zoom").open'), true);
       const before = await at(c);
       await key(c, 'KeyW', 'w', 600);
@@ -96,7 +96,7 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 180000 }, async (t) 
       await key(c, 'Escape', 'Escape');
       assert.equal(await c.evaluate('document.getElementById("zoom").open'), false);
       assert.ok(await until(async () => await captionTitle(c) === 'しあわせサイクリング', 3000), '閉じたあと、最後に見た絵の前にいない');
-      assert.notDeepEqual(await at(c), before);
+      assert.ok(await until(async () => (await at(c)).yaw !== before.yaw, 2000), '別の壁の絵へ移っていない'); // 位置の表示は 0.5 秒ごと
       assert.deepEqual(c.errors, []);
     })),
     t.test('自動で歩いている途中に自分で動かすと、自動の歩きをやめる', () => withChrome([], async (c) => {
@@ -161,7 +161,7 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 180000 }, async (t) 
       assert.ok(await until(async () => await captionTitle(c) === 'みっちゃん', 9000));
       assert.ok(await until(async () => /自己紹介/.test(await c.evaluate('document.getElementById("caption").innerText')), 2000));
       assert.equal(await c.evaluate('getComputedStyle(document.querySelector(".caption-buttons")).display'), 'none');
-      await click(c, 310, 280);
+      await click(c, 390, 280);
       assert.equal(await c.evaluate('document.getElementById("zoom").open'), false);
       assert.deepEqual(c.errors, []);
     })),
@@ -201,6 +201,26 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 180000 }, async (t) 
       assert.deepEqual([b.x, b.z], [a.x, a.z]);
       const d = await hold(40, -40, 900);
       assert.ok(d.yaw < b.yaw - 0.1 && Math.hypot(d.x - b.x, d.z - b.z) > 0.4, JSON.stringify([b, d]));
+    })),
+    t.test('パソコンでも、丸をマウスで倒して歩け、放すと止まる。案内や絵と重ならない', () => withChrome([], async (c) => {
+      for (const width of [700, 1000]) {
+        await c.open(`${normal.url}?view=entrance&perf`, { width, height: 563 });
+        const [s, h] = await c.evaluate(`['.stick', '.hint'].map((q) => document.querySelector(q).getBoundingClientRect().toJSON())`);
+        assert.ok(s.width > 0 && (h.left >= s.right || h.bottom <= s.top), JSON.stringify([width, s, h]));
+      }
+      assert.ok(await until(async () => Number.isFinite((await at(c)).z), 3000));
+      const start = await at(c);
+      const s = await c.evaluate('document.getElementById("stick").getBoundingClientRect().toJSON()');
+      const [x, y] = [s.left + s.width / 2, s.top + s.height / 2];
+      const mouse = (type, my, buttons, button = 'left') => c.send('Input.dispatchMouseEvent', { type, x, y: my, button, buttons, clickCount: 1 });
+      await mouse('mousePressed', y, 1);
+      await mouse('mouseMoved', y - 90, 1); // 丸の外まで引っぱっても続く
+      assert.ok(await until(async () => (await at(c)).z < start.z - 1, 4000), '歩かない');
+      await mouse('mouseReleased', y - 90, 0);
+      await sleep(1100);
+      const a = await at(c);
+      await sleep(1100);
+      assert.deepEqual(await at(c), a);
     })),
     t.test('スマホでは、スティックで歩きながら別の指で見回せる。スティックと案内が重ならない', () => withChrome([], async (c) => {
       assert.equal(await c.open(`${normal.url}?perf`, { width: 390, height: 844, mobile: true, scale: 2 }), 'ready');

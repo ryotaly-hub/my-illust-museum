@@ -42,6 +42,21 @@ export function standAt(slot, { w, h, below = 0 }, view, eye) {
   };
 }
 
+// ずれた所（pos）に立ったときも、絵が空いている側の真ん中に見える向き。standAt の位置なら slot.yaw と同じ
+export function aimFrom(slot, pos, view) {
+  const t = Math.tan((view.fov * Math.PI) / 360);
+  return Math.atan2(pos.x - slot.x, pos.z - slot.z) - Math.atan((view.right - view.left) * t * view.aspect);
+}
+
+// 解説とスティックでふさがる割合。style.css の .caption と .stick の大きさに合わせる
+export function freeView(width, height, fov) {
+  const tall = width < height;
+  const right = tall ? 0 : Math.min(340, width * 0.4) + 24;
+  // 幅に余裕がない画面では、絵の下のほうがスティックに少し重なってもよいことにして、絵を小さくしすぎない
+  const left = tall ? 0 : Math.max(0, Math.min(150, width - right - height * 0.6));
+  return { fov, aspect: width / height, left: left / width, right: right / width, top: tall ? 0.38 : 0, bottom: tall ? 0.2 : 0 };
+}
+
 // いま、どの絵の前にいるか（いなければ -1）。見ている絵（current）は少し広い条件で保ち、境目でちらつかせない
 export function facing(pos, yaw, slots, current, colliders) {
   let best = -1;

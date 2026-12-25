@@ -35,7 +35,8 @@ export async function openChrome(args = []) {
   });
   const send = (method, params = {}) => new Promise((resolve, reject) => {
     id += 1;
-    waiting.set(id, (m) => (m.error ? reject(new Error(`${method}: ${m.error.message}`)) : resolve(m.result)));
+    const timer = setTimeout(() => reject(new Error(`${method}: Chrome から返事がない`)), 20000);
+    waiting.set(id, (m) => { clearTimeout(timer); return m.error ? reject(new Error(`${method}: ${m.error.message}`)) : resolve(m.result); });
     ws.send(JSON.stringify({ id, method, params }));
   });
   const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
@@ -60,7 +61,9 @@ export async function openChrome(args = []) {
       ws.close();
       const gone = new Promise((resolve) => child.once('exit', resolve));
       child.kill();
+      const stubborn = setTimeout(() => child.kill('SIGKILL'), 3000); // ふつうの終了に応じないことがある
       await gone;
+      clearTimeout(stubborn);
       await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     },
   };

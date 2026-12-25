@@ -128,3 +128,13 @@ test('拡大中は、キーで館内を歩かない', () => {
   s.fire(s.win, 'keydown', { code: 'KeyW' });
   assert.equal(s.c.keys.size, 0);
 });
+
+test('右ボタンや、離した合図が届かなかったマウスでは、スティックが倒れたままにならない', () => {
+  const s = setup();
+  s.fire(s.stickEl, 'pointerdown', { pointerId: 1, clientX: 60, clientY: 0, button: 2, pointerType: 'mouse' });
+  assert.equal(s.c.stick.y, 0);
+  s.fire(s.stickEl, 'pointerdown', { pointerId: 1, clientX: 60, clientY: 0, button: 0, pointerType: 'mouse' });
+  assert.ok(s.c.stick.y > 0.9);
+  s.fire(s.stickEl, 'pointermove', { pointerId: 1, clientX: 60, clientY: 0, buttons: 0, pointerType: 'mouse' });
+  assert.equal(s.c.stick.y, 0);
+});

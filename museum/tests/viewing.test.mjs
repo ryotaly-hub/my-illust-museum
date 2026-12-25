@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { formatDate, captionOf, standAt, facing, pick } from '../public/js/viewing.js';
+import { formatDate, captionOf, standAt, facing, pick, freeView, aimFrom } from '../public/js/viewing.js';
+
+import { planRooms } from '../public/js/rooms.js';
+import { findPath } from '../public/js/route.js';
 
 const layout = JSON.parse(readFileSync(new URL('../public/models/layout.json', import.meta.url)));
 
@@ -101,3 +104,20 @@ test('額の下のパネルも、画面に収まる', () => {
     assert.ok(Math.min(...low.map((p) => p.y)) >= -1, slot.id);
   }
 });
+
+for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 768], [1180, 820], [900, 800], [760, 600], [844, 390], [932, 430], [390, 844], [430, 932], [768, 1024], [820, 1180]]) {
+  test(`${width}×${height}: ベンチなどでずれて立っても、どの絵も解説の下に隠れない`, () => {
+    const plan = planRooms(layout, 36);
+    const view = freeView(width, height, width < height ? 76 : layout.fov);
+    for (const slot of [...plan.slots, layout.portrait]) {
+      const size = { w: slot.maxW, h: slot.maxH, below: 0.2 };
+      const end = standAt(slot, size, view, layout.eye);
+      const pos = findPath(layout.spawn, end, plan.colliders).at(-1);
+      const at = { ...end, ...pos, yaw: aimFrom(slot, pos, view) };
+      for (const p of onScreen(slot, { ...size, w: size.w - 0.1 }, view, at)) {
+        assert.ok(p.x >= -1.02 && p.x <= 1 - 2 * view.right + 0.04, `${slot.id} 横 ${p.x.toFixed(2)}（右端 ${(1 - 2 * view.right).toFixed(2)}）`);
+      }
+      assert.equal(facing(pos, at.yaw, plan.slots.concat(layout.portrait), -1, plan.colliders), plan.slots.concat(layout.portrait).indexOf(slot), `${slot.id} の解説が出ない`);
+    }
+  });
+}

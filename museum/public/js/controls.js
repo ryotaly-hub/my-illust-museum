@@ -1,4 +1,4 @@
-// 入力：キーボード、ドラッグ（なぞり）での見回し、スマホの左下のスティック。
+// 入力：キーボード、ドラッグ（なぞり）での見回し、左下のスティック。
 // 押したまま画面を離れても歩き続けないよう、離れるきっかけすべてで release() する。
 
 const LOOK = 0.0032;               // 1px あたりの回転（ラジアン）
@@ -84,13 +84,17 @@ export function createControls(canvas, { win = window, doc = document, stickEl =
     moveKnob();
   }
   stickEl?.addEventListener('pointerdown', (e) => {
-    if (stickId !== null) return;
+    if (stickId !== null || e.button > 0) return;
     stickId = e.pointerId;
     stickEl.setPointerCapture(e.pointerId);
     tilt(e);
     c.onInput();
   });
-  stickEl?.addEventListener('pointermove', (e) => { if (e.pointerId === stickId) tilt(e); });
+  stickEl?.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== stickId) return;
+    if (e.pointerType === 'mouse' && e.buttons === 0) releaseStick(); // 離した合図が届かなかった
+    else tilt(e);
+  });
 
   return c;
 }
