@@ -103,7 +103,8 @@
    "minX": -5.2,
    "maxX": -3.4,
    "minZ": -10.2,
-   "maxZ": -9.6
+   "maxZ": -9.6,
+   "low": true
   }
  ],
  "slots": [

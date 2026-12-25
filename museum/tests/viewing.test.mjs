@@ -1,0 +1,76 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { formatDate, captionOf, standAt, facing } from '../public/js/viewing.js';
+
+const layout = JSON.parse(readFileSync(new URL('../public/models/layout.json', import.meta.url)));
+
+test('作成日は、わかっているところまで表示する', () => {
+  for (const [value, text] of [
+    ['2019', '2019年'], ['2019-05', '2019年5月'], ['2019-05-03', '2019年5月3日'],
+    ['', ''], [undefined, ''], [null, ''], ['むかし', ''], ['2019-13', ''], ['2019-05-40', ''],
+  ]) assert.equal(formatDate(value), text, String(value));
+});
+
+test('解説は、空の項目を見出しごと出さない', () => {
+  assert.deepEqual(captionOf({ title: 'A', date: '2020', concept: 'こ', thoughts: 'お' }), {
+    title: 'A', date: '2020年', sections: [{ label: 'コンセプト', text: 'こ' }, { label: '込めた思い', text: 'お' }],
+  });
+  assert.deepEqual(captionOf({ title: 'A', concept: '  \n', thoughts: null }), { title: 'A', date: '', sections: [] });
+});
+
+// 立った位置から見て、絵の四隅が画面のどこに来るか（左下 -1,-1 〜 右上 1,1）
+function onScreen(slot, size, view, at) {
+  const t = Math.tan((view.fov * Math.PI) / 360);
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => {
+    const wx = slot.x + Math.cos(slot.yaw) * a * size.w / 2 - at.x;
+    const wz = slot.z - Math.sin(slot.yaw) * a * size.w / 2 - at.z;
+    const wy = slot.y + b * size.h / 2 - layout.eye;
+    const right = wx * Math.cos(at.yaw) - wz * Math.sin(at.yaw);
+    const ahead = -wx * Math.sin(at.yaw) - wz * Math.cos(at.yaw);
+    const depth = ahead * Math.cos(at.pitch) + wy * Math.sin(at.pitch);
+    const up = wy * Math.cos(at.pitch) - ahead * Math.sin(at.pitch);
+    return { x: right / (depth * t * view.aspect), y: up / (depth * t) };
+  });
+}
+
+for (const [name, view] of [
+  ['パソコン（解説は右）', { fov: 60, aspect: 1.6, left: 0, right: 0.27, top: 0, bottom: 0 }],
+  ['スマホ縦（解説は上）', { fov: 76, aspect: 390 / 844, left: 0, right: 0, top: 0.32, bottom: 0.18 }],
+]) {
+  test(`正面に立つと、どの絵も額ごと、解説を除いた場所に収まる: ${name}`, () => {
+    for (const slot of layout.slots) {
+      const size = { w: slot.maxW, h: slot.maxH };
+      for (const p of onScreen(slot, size, view, standAt(slot, size, view, layout.eye))) {
+        assert.ok(p.x >= -1 + 2 * view.left - 0.02 && p.x <= 1 - 2 * view.right + 0.02, `${slot.id} 横 ${p.x}`);
+        assert.ok(p.y >= -1 + 2 * view.bottom - 0.02 && p.y <= 1 - 2 * view.top + 0.02, `${slot.id} 縦 ${p.y}`);
+      }
+    }
+  });
+}
+
+test('絵の正面に立って絵を向いているときだけ、その絵の前にいると判断する', () => {
+  const view = { fov: 60, aspect: 1.6, left: 0, right: 0.27, top: 0, bottom: 0 };
+  layout.slots.forEach((slot, i) => {
+    const at = standAt(slot, { w: slot.maxW, h: slot.maxH }, view, layout.eye);
+    assert.equal(facing(at, at.yaw, layout.slots, -1, layout.colliders), i, slot.id);
+    assert.equal(facing(at, at.yaw + Math.PI, [slot], -1, layout.colliders), -1, `${slot.id} に背を向けている`);
+    assert.equal(facing(at, at.yaw + Math.PI * 4, layout.slots, -1, layout.colliders), i, '何周回っても同じ');
+  });
+  assert.equal(facing(layout.spawn, 0, layout.slots, -1, layout.colliders), -1);
+});
+
+test('境目では、いま見ている絵を保つ', () => {
+  const slot = { x: 0, y: 1.65, z: 0, yaw: 0, maxW: 1.8, maxH: 1.8 };
+  const edge = { x: 0, z: 5 };
+  assert.equal(facing(edge, 0, [slot], -1, []), -1);
+  assert.equal(facing(edge, 0, [slot], 0, []), 0);
+  assert.equal(facing({ x: 0, z: 6 }, 0, [slot], 0, []), -1);
+});
+
+test('壁の向こうの絵の前にいるとは判断しない', () => {
+  const slot = { x: 0, y: 1.65, z: 0, yaw: 0, maxW: 1.8, maxH: 1.8 };
+  const wall = { minX: -5, maxX: 5, minZ: 1, maxZ: 1.3 };
+  assert.equal(facing({ x: 0, z: 3 }, 0, [slot], -1, [wall]), -1);
+  assert.equal(facing({ x: 0, z: 3 }, 0, [slot], -1, [{ ...wall, low: true }]), 0);
+});

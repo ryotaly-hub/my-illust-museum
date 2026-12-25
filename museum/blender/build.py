@@ -8,6 +8,7 @@
 --reference フォルダ … 見本画像も描く
 """
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -38,8 +39,9 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 final = args.quality == 'final'
 
 if args.only == 'layout':
-    building.build()
-    dims.write_layout(out / 'layout.json')
+    # 光と映り込みの情報は、前回の書き出しのものを残す
+    old = json.loads((out / 'layout.json').read_text(encoding='utf8')) if (out / 'layout.json').exists() else {}
+    dims.write_layout(out / 'layout.json', **{k: old[k] for k in ('fov', 'exposure', 'probes', 'lightmaps', 'vertexLight') if k in old})
     sys.exit()
 
 mats = materials.make_all()

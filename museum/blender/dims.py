@@ -77,9 +77,10 @@ def colliders():
         *_wall_x(mx0, mx1, mz0),
         *_wall_x(mx0, mx1, mz1),
         *_wall_z(mz0, mz1, mx0),
-        BENCH[:4],
     ]
-    return [dict(minX=a, maxX=b, minZ=c, maxZ=d) for a, b, c, d in rects]
+    low = [BENCH[:4]]   # 通れないが、向こうは見える物
+    box = lambda a, b, c, d: dict(minX=a, maxX=b, minZ=c, maxZ=d)
+    return [box(*r) for r in rects] + [{**box(*r), 'low': True} for r in low]
 
 
 def _room(r):
