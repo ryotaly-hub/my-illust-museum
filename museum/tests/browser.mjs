@@ -346,7 +346,7 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 240000 }, async (t) 
       await spin(1.5);
       assert.ok(await until(() => loginOpen(c), 4000));
       await c.evaluate(`document.getElementById('login-password').value = 'x'; document.querySelector('#login-form [type=submit]').click()`);
-      assert.match(await c.evaluate('document.getElementById("login-message").textContent'), /見本の美術館/);
+      assert.ok(await until(async () => /見本の美術館/.test(await c.evaluate('document.getElementById("login-message").textContent')), 4000));
       assert.equal(await c.evaluate('document.getElementById("login-password").value'), '');
       await click(c, ...await c.evaluate(`(() => { const r = document.getElementById('login-close').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`));
       assert.equal(await loginOpen(c), false);
