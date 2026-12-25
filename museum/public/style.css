@@ -43,6 +43,7 @@ body { font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif; line-height
 .caption-text p { margin: 0 0 .9rem; font-size: .95rem; white-space: pre-line; overflow-wrap: anywhere; }
 .caption-text p:last-child { margin-bottom: 0; }
 .caption-buttons { display: flex; gap: .4rem; }
+.about .caption-buttons { display: none; }
 .caption button, .zoom button { font: inherit; font-size: .85rem; font-weight: 700; min-height: 44px; padding: 0 .8em; border: 1px solid #c9b896; border-radius: 3px; background: none; color: #5d451c; white-space: nowrap; cursor: pointer; }
 .caption button { flex: 1; padding: 0 .2em; }
 .caption button:hover:enabled, .zoom button:hover:enabled { background: #f1e8d6; }

@@ -2,6 +2,7 @@
 
 const RADIUS = 0.35;  // 歩く人の半径。walker.js の初期値と同じ
 const CELL = 0.25;
+const SLACK = 0.08;   // 曲がり角は壁からこれだけ余分に離す。ぴったりだと、少しずれただけで角に引っかかる
 const EPS = 1e-6;
 
 // 線分 a-b が、広げた長方形の内側を通るか
@@ -33,8 +34,8 @@ export function sees(a, b, colliders) {
 
 // 歩く道順（曲がり角の並び。最後が行き先）。行き先がふさがっていれば 1m 以内の空いた所へ。届かなければ null
 export function findPath(from, to, colliders, radius = RADIUS) {
-  const free = (p) => !colliders.some((c) => p.x > c.minX - radius + EPS && p.x < c.maxX + radius - EPS
-    && p.z > c.minZ - radius + EPS && p.z < c.maxZ + radius - EPS);
+  const free = (p, r = radius) => !colliders.some((c) => p.x > c.minX - r + EPS && p.x < c.maxX + r - EPS
+    && p.z > c.minZ - r + EPS && p.z < c.maxZ + r - EPS);
   if (free(to) && clearLine(from, to, colliders, radius)) return [{ x: to.x, z: to.z }];
 
   const minX = Math.min(...colliders.map((c) => c.minX));
@@ -42,7 +43,7 @@ export function findPath(from, to, colliders, radius = RADIUS) {
   const cols = Math.ceil((Math.max(...colliders.map((c) => c.maxX)) - minX) / CELL) + 1;
   const rows = Math.ceil((Math.max(...colliders.map((c) => c.maxZ)) - minZ) / CELL) + 1;
   const at = (i) => ({ x: minX + (i % cols) * CELL, z: minZ + Math.floor(i / cols) * CELL });
-  const open = Array.from({ length: cols * rows }, (_, i) => free(at(i)));
+  const open = Array.from({ length: cols * rows }, (_, i) => free(at(i), radius + SLACK));
 
   // 今いる場所からまっすぐ行けるマスを出発点にして、行ける所すべてに広げる
   const before = new Int32Array(cols * rows).fill(-2);
@@ -84,7 +85,7 @@ export function findPath(from, to, colliders, radius = RADIUS) {
   let here = from;
   for (let k = 0; k < cells.length;) {
     let far = k;
-    for (let j = cells.length - 1; j > k; j--) if (clearLine(here, cells[j], colliders, radius)) { far = j; break; }
+    for (let j = cells.length - 1; j > k; j--) if (clearLine(here, cells[j], colliders, k > 0 && j < cells.length - 1 ? radius + SLACK : radius)) { far = j; break; }
     path.push(cells[far]);
     here = cells[far];
     k = far + 1;
@@ -103,16 +104,18 @@ const turnTo = (b, a) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 export function createAutoWalk() {
   let path = [];
   let end = null;
+  let walls = [];
   let best = Infinity;
   let stuck = 0;
   let spin = 0;        // いま回っている速さ
   let glide = null;    // 振り返らずに横へ移るか（最初の 1 コマで決める）
   const auto = {
     active: false,
-    // end に yaw・pitch があれば、着くころにそちらを向く
-    go(points, facingEnd = {}) {
+    // end に yaw・pitch があれば、着くころにそちらを向く。colliders は、角を曲がりきったかを確かめるため
+    go(points, facingEnd = {}, colliders = []) {
       path = [...points];
       end = facingEnd;
+      walls = colliders;
       best = Infinity;
       stuck = 0;
       spin = 0;
@@ -124,7 +127,8 @@ export function createAutoWalk() {
       const stay = { dir: { x: 0, z: 0 }, yaw, pitch };
       if (!auto.active) return stay;
       let d = Math.hypot(path[0].x - pos.x, path[0].z - pos.z);
-      while (path.length > 1 && d < 0.2) {
+      // 角の少し手前で次へ向かう。ただし、まだ角に引っかかる所なら、角まで行ききる
+      while (path.length > 1 && (d < 0.03 || (d < 0.2 && clearLine(pos, path[1], walls)))) {
         path.shift();
         best = Infinity;
         d = Math.hypot(path[0].x - pos.x, path[0].z - pos.z);
@@ -151,7 +155,7 @@ export function createAutoWalk() {
       }
       // 進む向きへ振り向ききるまでは、ゆっくり歩く
       const facing = near ? 1 : Math.max(0.25, Math.cos(diff));
-      const pace = arrived ? 0 : facing * (last ? Math.min(1, Math.max(0.12, d / 0.6)) : 1);
+      const pace = arrived ? 0 : facing * (last ? Math.min(1, Math.max(0.12, d / 0.6)) : Math.min(1, Math.max(0.12, d / 0.2)));
       return {
         dir: d > EPS ? { x: ((path[0].x - pos.x) / d) * pace, z: ((path[0].z - pos.z) / d) * pace } : { x: 0, z: 0 },
         yaw: yaw + spin * dt,

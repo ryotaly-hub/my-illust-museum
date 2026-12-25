@@ -16,6 +16,7 @@ test('解説は、空の項目を見出しごと出さない', () => {
   assert.deepEqual(captionOf({ title: 'A', date: '2020', concept: 'こ', thoughts: 'お' }), {
     title: 'A', date: '2020年', sections: [{ label: 'コンセプト', text: 'こ' }, { label: '込めた思い', text: 'お' }],
   });
+  assert.deepEqual(captionOf({ title: 'み', about: 'こんにちは' }).sections, [{ label: '自己紹介', text: 'こんにちは' }]);
   assert.deepEqual(captionOf({ title: 'A', concept: '  \n', thoughts: null }), { title: 'A', date: '', sections: [] });
 });
 
@@ -76,7 +77,8 @@ test('壁の向こうの絵の前にいるとは判断しない', () => {
 });
 
 test('押した先が絵か床かを見分ける。壁の向こうは押せない', () => {
-  const { slots, colliders, eye } = layout;
+  const { colliders, eye } = layout;
+  const slots = layout.slots.filter((s) => s.room === 'room1');
   const sizes = slots.map((s) => ({ w: s.maxW, h: s.maxH }));
   const press = (from, to) => pick({ x: from.x, y: eye, z: from.z }, { x: to.x - from.x, y: to.y - eye, z: to.z - from.z }, slots, sizes, colliders);
   const middle = { x: -5, z: -8 };
@@ -85,9 +87,9 @@ test('押した先が絵か床かを見分ける。壁の向こうは押せな�
   assert.ok(Math.hypot(floor.x + 2, floor.z + 9) < 1e-6);
   assert.equal(press(middle, { x: -5, y: 4.9, z: -13 }), null);        // 壁の上のほう
   assert.equal(press({ x: 3, z: -3 }, { x: 3, y: 0, z: -9 }), null);   // 壁の向こうの床
-  assert.equal(press({ x: 0, z: -9 }, { x: 0, y: 0, z: -16 }), null);  // ガラスの向こうの床
+  assert.ok(Math.abs(press({ x: 0, z: -9 }, { x: 0, y: 0, z: -14 }).floor.z + 14) < 1e-6); // ガラスの向こうの中庭
   assert.equal(press({ x: 3, z: -3 }, slots[0]), null);                // 壁の向こうの絵
-  assert.deepEqual(press({ x: 3, z: -3 }, slots[4]), { work: 4 });     // 扉枠ごしに見える絵
+  assert.deepEqual(press({ x: 3.5, z: -4.9 }, slots[4]), { work: 4 });     // 扉枠ごしに見える絵
 });
 
 test('額の下のパネルも、画面に収まる', () => {

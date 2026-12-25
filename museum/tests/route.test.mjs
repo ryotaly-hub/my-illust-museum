@@ -13,7 +13,7 @@ const inside = (p) => colliders.some((c) => p.x > c.minX - R + 1e-6 && p.x < c.m
 // 実際に 1 コマずつ歩かせる
 function walk(from, path, end, seconds = 40) {
   const auto = createAutoWalk();
-  auto.go(path, end);
+  auto.go(path, end, colliders);
   let pos = { x: from.x, z: from.z };
   let yaw = from.yaw ?? 0;
   let pitch = 0;
@@ -38,13 +38,13 @@ test('玄関から、どの絵の正面にも壁を抜けずに歩いて着き�
     assert.equal(r.active, false, `${slot.id} に着かない`);
     assert.ok(Math.hypot(r.pos.x - end.x, r.pos.z - end.z) < 0.2, slot.id);
     assert.ok(Math.abs(Math.sin((r.yaw - end.yaw) / 2)) < 0.02, `${slot.id} を向いていない`);
-    assert.ok(r.t < 15, `${slot.id} まで ${r.t} 秒`);
+    assert.ok(r.t < (slot.room === 'room1' ? 15 : 30), `${slot.id} まで ${r.t} 秒`);
   }
 });
 
 test('ベンチの向こうへは、よけて歩く', () => {
-  const from = { x: -4.3, z: -8 };
-  const to = { x: -4.3, z: -11.8 };
+  const from = { x: -4.9, z: -8 };
+  const to = { x: -4.9, z: -11.8 };
   assert.equal(clearLine(from, to, colliders, R), false);
   const path = findPath(from, to, colliders);
   assert.ok(path.length >= 2);
@@ -65,7 +65,7 @@ test('壁のきわを押したら近くまで行き、届かない所なら動�
 test('壁の向こうは見えない。低いベンチの向こうは見える', () => {
   assert.equal(sees({ x: 0, z: -4 }, { x: 0, z: -9 }, colliders), true); // 扉枠を通して
   assert.equal(sees({ x: 3, z: -4 }, { x: 3, z: -9 }, colliders), false);
-  assert.equal(sees({ x: -4.3, z: -8 }, { x: -4.3, z: -11.8 }, colliders), true);
+  assert.equal(sees({ x: -4.9, z: -8 }, { x: -4.9, z: -11.8 }, colliders), true);
 });
 
 test('何かに引っかかって進めないときは、自動の歩きをやめる', () => {

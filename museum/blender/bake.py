@@ -14,14 +14,15 @@ import materials
 FOV = 60          # 縦の画角（ブラウザと同じ）
 EXPOSURE = 0.35   # 明るさの調整（段）。ブラウザには 2^EXPOSURE を渡す
 
-BIG = {'room1_walls', 'room1_floor', 'entrance_walls', 'entrance_floor'}
-MIDDLE = {'room1_ceiling', 'entrance_ceiling', 'wood', 'court_floor', 'court_walls'}
-METAL = {'brass', 'metal', 'sign'}
+METAL = {'brass', 'metal', 'sign', 'annex_metal'}
+SMALL = METAL | {'court_water', 'leather', 'pens', 'reveal', 'annex_wood', 'annex_plug', 'court_planter'}
 WARM = (1.0, 0.76, 0.50)
+SOFT = (1.0, 0.90, 0.78)   # 木の床の照り返しで部屋ごと橙になるみっちゃんの間は、白めの光にする
 
 
 def light_size(name, final):
-    size = 2048 if name in BIG else 1024 if name in MIDDLE else 256 if name in METAL | {'court_water'} else 512
+    # 部屋が多いので、iPhone のメモリに収まるよう壁と床で 1024 にする
+    size = 256 if name in SMALL else 1024 if name == 'wood' or name.endswith(('_walls', '_floor')) else 512
     return size if final else max(128, size // 4)
 
 
@@ -75,10 +76,11 @@ def lights():
     background.inputs[1].default_value = 2.2
 
     lamp('sun', 'SUN', (0, 20, 0), 11, (1.0, 0.92, 0.80), aim=D.SUN_DIR, angle=math.radians(0.9))
-    for i, x, z, yaw, _, _ in D.SLOTS:
-        n = Vector((math.sin(yaw), 0, math.cos(yaw)))
-        at = Vector((x, 4.3, z)) + n * 1.7
-        lamp(f'art_{i}', 'SPOT', at, 260, WARM, aim=Vector((x, 1.75, z)) - at,
+    for s in [*D.SLOTS, *D.ANNEX_SLOTS, D.PORTRAIT]:
+        x, z = s['x'], s['z']
+        n = Vector((math.sin(s['yaw']), 0, math.cos(s['yaw'])))
+        at = Vector((x, min(4.3, D.ROOMS[s['room']][4] - 0.12), z)) + n * 1.7
+        lamp(f"art_{s['id']}", 'SPOT', at, 260, WARM, aim=Vector((x, 1.75, z)) - at,
              spot_size=math.radians(58), spot_blend=1.0, shadow_soft_size=0.12)
     # 玄関：壁を洗う光と、館名を照らす光
     x0, x1, z0, z1, top = D.ENTRANCE
@@ -90,7 +92,10 @@ def lights():
         lamp('name', 'SPOT', (x, top - 0.03, z0 + 1.3), 90, WARM, aim=(-x * 0.5, -0.75, -1.1),
              spot_size=math.radians(70), spot_blend=1, shadow_soft_size=0.05)
     mx0, mx1, mz0, mz1, mtop = D.MICHAN
-    lamp('michan', 'AREA', ((mx0 + mx1) / 2, mtop - 0.05, (mz0 + mz1) / 2), 90, WARM, aim=(0, -1, 0), size=1.6)
+    lamp('michan', 'AREA', ((mx0 + mx1) / 2, mtop - 0.05, (mz0 + mz1) / 2), 150, SOFT, aim=(0, -1, 0), size=2.4)
+    tx0, tx1, tz0, tz1 = D.PEN_TABLE
+    lamp('pens', 'SPOT', ((tx0 + tx1) / 2, mtop - 0.1, tz0 - 0.9), 120, SOFT, aim=(0, -2.8, 1.0),
+         spot_size=math.radians(40), spot_blend=1.0, shadow_soft_size=0.05)
 
 
 def _denoise(px):
@@ -226,14 +231,16 @@ def probes(out, final):
     (cam.data if hasattr(cam.data, 'panorama_type') else cam.data.cycles).panorama_type = 'EQUIRECTANGULAR'
     # 画像の中央が +x（Three.js の決まり）
     cam.rotation_euler = (math.pi / 2, 0, -math.pi / 2)
-    scene.render.resolution_x, scene.render.resolution_y = (1024, 512) if final else (512, 256)
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = 'OPEN_EXR'
     scene.cycles.samples = 256 if final else 64
     result = {}
-    court = (*building.COURT, 40.0)   # 中庭は上が空なので、箱の天井を高くしておく
-    for name, room in (('entrance', D.ENTRANCE), ('room1', D.ROOM1), ('court', court)):
+    for name, room in D.ROOMS.items():
+        width = 1024 if final and name not in ('small', 'michan', 'annex') else 512
+        scene.render.resolution_x, scene.render.resolution_y = width, width // 2
         position = [(room[0] + room[1]) / 2, D.EYE, (room[2] + room[3]) / 2]
+        if name == 'court':   # 上が空なので箱の天井を高くし、木の外側から描く
+            room, position = (*room[:4], 40.0), [position[0], D.EYE, D.POOL[3] + 1.0]
         cam.location = building.web(position)
         path = materials.WORK / f'probe_{name}.exr'
         scene.render.filepath = str(path)

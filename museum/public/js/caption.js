@@ -4,6 +4,7 @@ import { captionOf } from './viewing.js';
 
 const $ = (id) => document.getElementById(id);
 
+// works の最後に、みっちゃんの紹介（about のある物）を入れてよい。前後の絵と拡大のボタンは出ない
 // onVisit(番号): その絵の前へ行く。onZoom(開いているか): 拡大の開け閉め。onTurn(番号): 拡大したまま別の絵へ移った
 export function createCaption(works, { onVisit, onZoom, onTurn }) {
   const box = $('caption');
@@ -12,9 +13,10 @@ export function createCaption(works, { onVisit, onZoom, onTurn }) {
   let shown = -1;  // 解説を出している絵
   let zoomed = -1; // 拡大している絵
 
+  const count = works.filter((work) => !work.about).length;
   const setEnds = (prev, next, i) => {
     prev.disabled = i <= 0;
-    next.disabled = i >= works.length - 1;
+    next.disabled = i >= count - 1;
   };
   // 続きがあるときだけ、下をぼかして知らせる
   const markMore = () => text.classList.toggle('more', text.scrollTop + text.clientHeight < text.scrollHeight - 2);
@@ -25,6 +27,7 @@ export function createCaption(works, { onVisit, onZoom, onTurn }) {
     box.classList.toggle('open', i >= 0);
     box.inert = i < 0;
     if (i < 0) return; // 消えていく間は中身を残す
+    box.classList.toggle('about', i >= count);
     const { title, date, sections } = captionOf(works[i]);
     $('caption-title').textContent = title;
     $('caption-date').textContent = date;
@@ -49,13 +52,14 @@ export function createCaption(works, { onVisit, onZoom, onTurn }) {
     setEnds($('zoom-prev'), $('zoom-next'), i);
   }
   function open(i) {
+    if (i >= count) return;
     fillZoom(i);
     zoom.showModal();
     onZoom(true);
   }
   function turn(step) {
     const i = zoomed + step;
-    if (i < 0 || i >= works.length) return;
+    if (i < 0 || i >= count) return;
     fillZoom(i);
     onTurn(i);
   }

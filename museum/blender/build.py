@@ -41,7 +41,7 @@ final = args.quality == 'final'
 if args.only == 'layout':
     # 光と映り込みの情報は、前回の書き出しのものを残す
     old = json.loads((out / 'layout.json').read_text(encoding='utf8')) if (out / 'layout.json').exists() else {}
-    dims.write_layout(out / 'layout.json', **{k: old[k] for k in ('fov', 'exposure', 'probes', 'lightmaps', 'vertexLight') if k in old})
+    dims.write_layout(out / 'layout.json', **{k: old[k] for k in ('fov', 'exposure', 'probes', 'lightmaps', 'vertexLight', 'surfaces') if k in old})
     sys.exit()
 
 mats = materials.make_all()
@@ -64,5 +64,6 @@ if args.only != 'frame':
     bake.setup(final)
     extra['lightmaps'] = bake.lightmaps(out, final, only)
     extra['vertexLight'] = bake.tree_light()
+    extra['surfaces'] = {o.name: {'probe': o['probe'], 'box': bool(o['box'])} for o in bpy.data.objects if o.get('material')}
     bake.export([o for o in bpy.data.objects if o.get('material')], out / 'building.glb')
     dims.write_layout(out / 'layout.json', **extra)

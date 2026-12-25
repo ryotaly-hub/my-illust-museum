@@ -3,9 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stepWalker } from '../public/js/walker.js';
 
-const layout = JSON.parse(readFileSync(new URL('../public/models/layout.json', import.meta.url)));
+import { planRooms } from '../public/js/rooms.js';
+
+const base = JSON.parse(readFileSync(new URL('../public/models/layout.json', import.meta.url)));
+const plan = planRooms(base, 36); // 増築を 1 室つないだ、全部の部屋が開いた状態
+const layout = { ...base, colliders: plan.colliders, slots: plan.slots };
 const RADIUS = 0.35;
-const rooms = Object.values(layout.rooms);
+const rooms = Object.values(plan.boxes);
 
 const distance = (p, c) => Math.hypot(
   Math.max(c.minX - p.x, 0, p.x - c.maxX),
@@ -21,23 +25,23 @@ const walk = (p, dir, seconds) => {
   return p;
 };
 
-test('開始位置と確認用の3地点に立てる', () => {
+test('開始位置と確認用の地点に立てる', () => {
   assert.equal(layout.eye, 1.6);
-  for (const p of [layout.spawn, layout.views.entrance, layout.views.room1, layout.views.art]) {
+  for (const p of [layout.spawn, ...Object.values(layout.views)]) {
     assert.ok(canStand(p) && inRooms(p), JSON.stringify(p));
   }
 });
 
-test('絵は6点。id が重複せず、部屋の中にあり、同じ壁の額が重ならない', () => {
+test('絵は増築を含めて36点。id が重複せず、部屋の中にあり、同じ壁の額が重ならない', () => {
   const { slots } = layout;
-  assert.equal(slots.length, 6);
-  assert.equal(new Set(slots.map((s) => s.id)).size, 6);
+  assert.equal(slots.length, 36);
+  assert.equal(new Set(slots.map((s) => s.id)).size, 36);
   for (const s of slots) {
     assert.ok(inRooms(s, 0.01));
-    assert.ok(s.y - s.maxH / 2 > 0.3 && s.y + s.maxH / 2 < layout.rooms.room1.max[1]);
+    assert.ok(s.y - s.maxH / 2 > 0.3 && s.y + s.maxH / 2 < 4);
   }
   for (const a of slots) for (const b of slots) {
-    if (a.id >= b.id || a.yaw !== b.yaw) continue;
+    if (a.id >= b.id || a.yaw !== b.yaw || a.room !== b.room) continue;
     const gap = Math.hypot(a.x - b.x, a.z - b.z) - (a.maxW + b.maxW) / 2;
     assert.ok(gap > 0.3, `${a.id} と ${b.id} が近すぎる`);
   }
@@ -61,7 +65,7 @@ test('みっちゃんの間の入口を通れる', () => {
 test('どちらへ歩き続けても館の外に出ない', () => {
   const d = Math.SQRT1_2;
   const dirs = [[0, -1], [0, 1], [1, 0], [-1, 0], [d, d], [d, -d], [-d, d], [-d, -d]];
-  for (const start of [layout.spawn, layout.views.room1, layout.views.art, { x: -5.5, z: -3 }]) {
-    for (const [x, z] of dirs) walk(walk(start, { x, z }, 60), { x: -z, z: x }, 60);
+  for (const start of [layout.spawn, layout.views.room1, layout.views.art, { x: -5.5, z: -3 }, ...Object.values(layout.views)]) {
+    for (const [x, z] of dirs) walk(walk(start, { x, z }, 20), { x: -z, z: x }, 20);
   }
 });

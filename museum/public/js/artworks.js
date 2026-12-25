@@ -1,83 +1,187 @@
-// 絵を額に入れて壁に掛ける。額・ライトはまとめて描く（InstancedMesh）ので、絵が増えても描画回数はほとんど増えない。
+// 絵を額に入れて壁に掛ける。額・ライト・影は部屋ごとにまとめて描く（InstancedMesh）ので、絵が増えても描画回数はあまり増えない。
+// いる部屋だけ、細かい額と大きい画像を使う。離れた部屋は軽い額と小さい画像、見えないほど遠い部屋は何も描かない。
 
 import * as THREE from 'three';
 import { fitArtwork, fitPlate, frameParts, RAIL, MAT, EDGE, PLATE_H, PLATE_GAP } from './fit.js';
+import { VISIBLE_STEPS } from './rooms.js';
 
 const PLATE_FONT = "'Plus Jakarta Sans', 'Noto Sans JP', sans-serif";
+const THUMB = 512;        // 離れた部屋の絵の、長い辺の画素
+const NONE = 0;
+const SMALL = 1;
+const FULL = 2;
 
-export async function hangArtworks(works, slots, frame, env, exposure) {
+// works … { title, image, width, height }。slots と同じ順
+export function hangArtworks(works, slots, frame, env, exposure) {
   const group = new THREE.Group();
-  const sizes = []; // 額を含む大きさ。works と同じ順
-  const loader = new THREE.TextureLoader();
-  const parts = { corner: [], edge: [], lamp: [], lamp_glow: [] };
+  const rooms = new Map();
   const matBoard = new THREE.MeshBasicMaterial({ color: 0xf1ece2, toneMapped: false });
   const shadow = new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false, toneMapped: false });
 
-  await loadFont(works.map((work) => work.title).join(''));
-
-  await Promise.all(works.slice(0, slots.length).map(async (work, i) => {
+  const items = works.map((work, i) => {
     const slot = slots[i];
-    const texture = await loader.loadAsync(work.image).catch(() => null); // 読めない絵の場所は、空の額にする
-    const { w, h } = fitArtwork(texture?.image.width, texture?.image.height, slot.maxW, slot.maxH);
+    const probe = env[slot.room] ?? env.annex;
+    if (!rooms.has(slot.room)) rooms.set(slot.room, { probe, items: [], parts: { corner: [], edge: [], lamp: [], mat: [], shadow: [] } });
+    const { parts, items: here } = rooms.get(slot.room);
+
+    const { w, h } = fitArtwork(work.width, work.height, slot.maxW, slot.maxH);
     const outerW = w + 2 * (RAIL + MAT);
     const outerH = h + 2 * (RAIL + MAT);
-    sizes[i] = { w: outerW, h: outerH, below: PLATE_GAP + PLATE_H };
-
     const wall = new THREE.Group();
     wall.position.set(slot.x, slot.y, slot.z);
     wall.rotation.y = slot.yaw;
     wall.updateMatrixWorld();
     group.add(wall);
 
-    // 絵の色は変えたくないので、画面の明るさ調整（AgX）を通さない。上のライトに近いほうをわずかに明るくする
-    if (texture) {
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.anisotropy = 8;
-      const art = plane(w, h, new THREE.MeshBasicMaterial({ map: texture, toneMapped: false, vertexColors: true }), 0.016);
-      const c = art.geometry.attributes.position;
-      art.geometry.setAttribute('color', new THREE.Float32BufferAttribute(
-        Array.from({ length: c.count }, (_, k) => (c.getY(k) > 0 ? [1, 0.985, 0.955] : [0.90, 0.875, 0.835])).flat(), 3));
-      wall.add(art);
-    }
-    wall.add(plane(w + 2 * MAT + 0.04, h + 2 * MAT + 0.04, matBoard, 0.012));
-    const dark = plane(outerW + 0.5, outerH + 0.5, shadow, 0.003);
-    dark.position.y = -0.07;
-    dark.renderOrder = 1;
-    wall.add(dark);
-
-    const plate = titlePlate(work.title, outerW, env);
-    plate.position.y = -outerH / 2 - PLATE_GAP - PLATE_H / 2;
-    wall.add(plate);
-
-    const at = (x, y, rot, sx, sy) => wall.matrixWorld.clone().multiply(new THREE.Matrix4().compose(
-      new THREE.Vector3(x, y, 0), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), rot), new THREE.Vector3(sx, sy, sy)));
+    const at = (x, y, z, rot, sx, sy, sz = 1) => wall.matrixWorld.clone().multiply(new THREE.Matrix4().compose(
+      new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), rot), new THREE.Vector3(sx, sy, sz)));
     const { corners, edges } = frameParts(w, h);
-    for (const p of corners) parts.corner.push(at(p.x, p.y, p.rot, p.scale, p.scale));
+    for (const p of corners) parts.corner.push(at(p.x, p.y, 0, p.rot, p.scale, p.scale, p.scale));
     for (const e of edges) {
       const step = e.length / e.count;
       for (let k = 0; k < e.count; k++) {
-        parts.edge.push(at(e.x + Math.cos(e.rot) * step * k, e.y + Math.sin(e.rot) * step * k, e.rot, step / EDGE, e.scale));
+        parts.edge.push(at(e.x + Math.cos(e.rot) * step * k, e.y + Math.sin(e.rot) * step * k, 0, e.rot, step / EDGE, e.scale, e.scale));
       }
     }
-    for (const name of ['lamp', 'lamp_glow']) parts[name].push(at(0, outerH / 2 + 0.1, 0, 1, 1));
-  }));
+    parts.lamp.push(at(0, outerH / 2 + 0.1, 0, 0, 1, 1));
+    parts.mat.push(at(0, 0, 0.012, 0, w + 2 * MAT + 0.04, h + 2 * MAT + 0.04));
+    parts.shadow.push(at(0, -0.07, 0.003, 0, outerW + 0.5, outerH + 0.5));
 
-  for (const [name, matrices] of Object.entries(parts)) {
-    const source = frame.getObjectByName(name);
-    const material = source.material.clone();
-    if (name === 'lamp_glow') material.emissiveIntensity = 14 / exposure;
-    else Object.assign(material, { envMap: env.map, envMapIntensity: env.scale });
-    if (material.roughnessMap) material.aoMap = material.roughnessMap; // 赤の成分に、彫りのくぼみの暗さが入っている
-    const mesh = new THREE.InstancedMesh(source.geometry, material, matrices.length);
-    matrices.forEach((m, k) => mesh.setMatrixAt(k, m));
-    mesh.frustumCulled = false;
-    group.add(mesh);
+    const item = { work, wall, probe, w, h, outerW, outerH, level: NONE, loading: null, art: null, plate: null };
+    here.push(item);
+    return item;
+  });
+
+  for (const room of rooms.values()) {
+    room.all = new THREE.Group();
+    group.add(room.all);
+    const add = (name, matrices, material, geometry) => {
+      const source = frame.getObjectByName(name);
+      const mesh = new THREE.InstancedMesh(geometry ?? source.geometry, material ?? metal(source.material, room.probe), matrices.length);
+      matrices.forEach((m, k) => mesh.setMatrixAt(k, m));
+      room.all.add(mesh);
+      return mesh;
+    };
+    const gold = metal(frame.getObjectByName('corner').material, room.probe);
+    const glow = frame.getObjectByName('lamp_glow').material.clone();
+    glow.emissiveIntensity = 14 / exposure;
+    const square = new THREE.PlaneGeometry(1, 1);
+    room.near = ['corner', 'edge'].map((name) => add(name, room.parts[name], gold));
+    room.far = ['corner', 'edge'].map((name) => add(`${name}_far`, room.parts[name], gold));
+    add('lamp', room.parts.lamp);
+    add('lamp_glow', room.parts.lamp, glow);
+    add(null, room.parts.mat, matBoard, square);
+    add(null, room.parts.shadow, shadow, square).renderOrder = 1;
   }
-  return { group, sizes };
+
+  return {
+    group,
+    sizes: items.map((o) => ({ w: o.outerW, h: o.outerH, below: PLATE_GAP + PLATE_H })), // 額を含む大きさ。works と同じ順
+    // steps … いる部屋から各部屋までの扉の数。いる部屋と隣の部屋の絵がそろったら完了する
+    async focus(steps) {
+      const soon = [];
+      for (const [name, room] of rooms) {
+        const n = steps.get(name) ?? Infinity;
+        room.all.visible = n <= VISIBLE_STEPS;
+        room.near.forEach((m) => { m.visible = n === 0; });
+        room.far.forEach((m) => { m.visible = n !== 0; });
+        for (const item of room.items) {
+          const loading = setLevel(item, n === 0 ? FULL : n <= VISIBLE_STEPS ? SMALL : NONE);
+          if (n <= 1) soon.push(loading);
+        }
+      }
+      await Promise.all(soon);
+    },
+  };
+}
+
+function metal(source, probe) {
+  const material = source.clone();
+  Object.assign(material, { envMap: probe.map, envMapIntensity: probe.scale });
+  if (material.roughnessMap) material.aoMap = material.roughnessMap; // 赤の成分に、彫りのくぼみの暗さが入っている
+  return material;
+}
+
+function setLevel(item, level) {
+  if (item.level !== level) {
+    item.level = level;
+    item.loading = level === NONE ? clear(item) : fill(item, level);
+  }
+  return item.loading;
+}
+
+function clear(item) {
+  for (const mesh of [item.art, item.plate]) {
+    if (!mesh) continue;
+    mesh.removeFromParent();
+    mesh.geometry.dispose();
+    mesh.material.map.dispose();
+    mesh.material.dispose();
+  }
+  item.art = item.plate = null;
+}
+
+async function fill(item, level) {
+  const { work, wall, w, h } = item;
+  if (!item.plate) {
+    item.plate = titlePlate(work.title, item.outerW, item.probe);
+    item.plate.position.y = -item.outerH / 2 - PLATE_GAP - PLATE_H / 2;
+    wall.add(item.plate);
+  }
+  let source = work.note && noteCanvas(work.note, w, h);
+  if (!source) {
+    const image = new Image();
+    image.src = work.image;
+    try {
+      await image.decode();
+    } catch {
+      return; // 読めない絵の場所は、空の額にする
+    }
+    if (item.level !== level) return; // 読んでいる間に、別の部屋へ移った
+    source = level === SMALL ? shrink(image) : image;
+  }
+  const map = new THREE.Texture(source);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  map.needsUpdate = true;
+  if (item.art) { // 小さい画像と大きい画像の入れ替え
+    item.art.material.map.dispose();
+    item.art.material.map = map;
+    return;
+  }
+  // 絵の色は変えたくないので、画面の明るさ調整（AgX）を通さない。上のライトに近いほうをわずかに明るくする
+  item.art = plane(w, h, new THREE.MeshBasicMaterial({ map, toneMapped: false, vertexColors: true }), 0.016);
+  const c = item.art.geometry.attributes.position;
+  item.art.geometry.setAttribute('color', new THREE.Float32BufferAttribute(
+    Array.from({ length: c.count }, (_, k) => (c.getY(k) > 0 ? [1, 0.985, 0.955] : [0.90, 0.875, 0.835])).flat(), 3));
+  wall.add(item.art);
+}
+
+function shrink(image) {
+  const k = Math.min(1, THUMB / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * k));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * k));
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+// 絵がまだない額に入れる、お知らせの紙
+function noteCanvas(note, w, h) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(w * 512), height: Math.round(h * 512) });
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#faf7f0';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.fillStyle = '#7a6a54';
+  g.font = `700 ${canvas.width * 0.062}px ${PLATE_FONT}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(note, canvas.width / 2, canvas.height / 2);
+  return canvas;
 }
 
 // 書体が届く前に描くと、パネルの字だけ別の書体になる。届かなければ 3 秒であきらめる
-function loadFont(text) {
+export function loadFont(text) {
   return Promise.race([
     Promise.allSettled(["'Plus Jakarta Sans'", "'Noto Sans JP'"].map((name) => document.fonts.load(`700 100px ${name}`, text))),
     new Promise((resolve) => { setTimeout(resolve, 3000); }),
@@ -85,7 +189,7 @@ function loadFont(text) {
 }
 
 // 題名を彫った真鍮のパネル
-function titlePlate(title, maxW, env) {
+export function titlePlate(title, maxW, env) {
   const SCALE = 1024; // 1m あたりの画素
   const canvas = document.createElement('canvas');
   const g = canvas.getContext('2d');

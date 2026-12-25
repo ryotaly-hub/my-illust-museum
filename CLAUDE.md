@@ -85,14 +85,17 @@ assets/               画像などの素材（中身は git 管理外）
 - **建物は Blender のスクリプトで作る**（`museum/blender/`）。`.blend` は保存しない。寸法と絵の位置は `dims.py`、形は `building.py`、質感は `materials.py`、額は `frame.py`、光と書き出しは `bake.py`。
   1. 初回だけ `bash museum/blender/fetch-textures.sh`（素材の出どころは `museum/blender/SOURCES.md`）
   2. `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P museum/blender/build.py -- --out museum/public/models --quality final`
-  - `--quality draft` は確認用で 1〜2 分、`final` は 10 分前後。`--only building|frame` で片方だけ、`--bake 名前,名前` でその物だけ焼き直す。`--reference docs/reference` で見本画像も描く。
+  - `--quality draft` は確認用で 2〜4 分、`final` は 10 分前後。`--only building|frame` で片方だけ、`--bake 名前,名前` でその物だけ焼き直す。`--reference docs/reference` で見本画像も描く。
   - 出力（`museum/public/models/`）は手で直さない。
+- **間取り**: 玄関 → 第1〜第4展示室（中庭のまわりに、同じ部屋を 90 度ずつ回して並べる）→ 小展示室 → 玄関。玄関の左がみっちゃんの間。寸法・扉・絵の位置・当たり判定はすべて `dims.py` にあり、`layout.json` でブラウザへ渡る。寸法だけ直して確かめるなら `--only layout`。
+- **絵の数で部屋が開く**（`rooms.js` の `planRooms`）。第1〜第4 は 6 点ずつ、小展示室 4 点、29 点目からは増築 1 室につき 8 点。増築は 1 室だけ焼いてあり（名前が `annex_` で始まる物）、`loader.js` が必要な数だけ並べる。閉じた部屋の柵・床の順路の印・玄関のパネルは `furnish.js`。
+- **重さの抑え方**（`artworks.js` の `focus`）: いる部屋だけ細かい額と大きい画像、扉 3 つ以内の部屋は軽い額（`corner_far`・`edge_far`）と小さい画像、それより遠い部屋は描かない。
 - **光は焼き付けてある**。ブラウザには光源がない。壁や天窓を動かしたら書き出し直す。絵と額はブラウザ側（`artworks.js`）で飾るので、絵の追加では書き出し直さなくてよい。
 - 額の寸法 `RAIL`・`CORNER`・`EDGE` は `dims.py` と `museum/public/js/fit.js` の両方にある（ずれるとテストが失敗する）。
 - `loader.js` の `patch` と `main.js` の `tonemapping` は Three.js の内部のシェーダーを一部書き換えている。three を上げたら見た目を確認する。
 - **絵を見る仕組み**: 絵か床を押すと、`route.js` の道順（壁の長方形から計算）でそこまで歩く。立つ位置・どの絵の前にいるか・押した先の判定は `viewing.js`、解説と拡大の画面は `caption.js`。解説の大きさ（`style.css` の `.caption`）を変えたら、`main.js` の `freeView` も直す。
-- 絵のデータは `{ id, title, date, concept, thoughts, image }`。`date` は `YYYY`・`YYYY-MM`・`YYYY-MM-DD`・空のどれか。今は仮の `museum/public/sample/works.json` を読む。
-- 確認用の URL: `?view=entrance|room1|art` でその地点に立つ。`?perf` で重さの目安を出す。
+- 絵のデータは `{ id, title, date, concept, thoughts, image, width, height }`（`width`・`height` は画像の画素数。読み込む前に額の大きさを決めるため）。みっちゃんの紹介は `sample/artist.json`。`date` は `YYYY`・`YYYY-MM`・`YYYY-MM-DD`・空のどれか。今は仮の `museum/public/sample/works.json` を読む。
+- 確認用の URL: `?view=entrance|room1〜room4|court|small|michan|annex|art` でその地点に立つ。`?works=数` で飾る絵の数を変える（仮の絵のくり返し。何も付けないと 28 点）。`?perf` で重さの目安を出す。
 - `museum/public/sample/` の絵は仮のもの。リポジトリは公開なので、本物の絵や個人情報は入れない。
 
 ## 資料の保存場所

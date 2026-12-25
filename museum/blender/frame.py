@@ -64,7 +64,10 @@ def _grid(name, xs, ys, height, mat, mirror=False, corner=False):
         if key not in index:
             index[key] = len(verts)
             verts.append((x * SIZE, -v * SIZE, z))
-            uvs.append((u, 1 - v))
+            # 外側の側面では、壁に近いほど内側の柄を使う（縁の 1 列を引き伸ばすと木目のように見えるため）
+            su = 0.16 if z == 0 and corner and u == 0 else u
+            sv = 0.16 if z == 0 and v == 0 else v
+            uvs.append((su, 1 - sv))
         return index[key]
 
     def quad(a, b, c, d):
@@ -123,6 +126,31 @@ def _lamp(brass, glow):
     return lamp, tube
 
 
+def _gate(mats):
+    """閉じた部屋の入口に立てる、真鍮の柱と赤いロープ。原点は入口の真ん中の床。x が入口の幅の向き"""
+    import building
+    posts, rope = building.Builder('gate_posts', 'brass'), building.Builder('gate_rope', 'velvet')
+    for x in (-0.82, 0.82):
+        posts.cylinder((x, 0, 0), (0, 1, 0), 0.15, 0.02, 32)
+        posts.cylinder((x, 0.02, 0), (0, 1, 0), 0.11, 0.015, 32)
+        posts.cylinder((x, 0.03, 0), (0, 1, 0), 0.02, 0.92, 20)
+        posts.cylinder((x, 0.95, 0), (0, 1, 0), 0.036, 0.03, 24)
+        posts.cylinder((x, 0.98, 0), (0, 1, 0), 0.022, 0.025, 20)
+    n = 18
+    point = lambda i: (-0.80 + 1.60 * i / n, 0.90 - 0.20 * (1 - (2 * i / n - 1) ** 2), 0)
+    for i in range(n):
+        a, b = point(i), point(i + 1)
+        d = [q - p for p, q in zip(a, b)]
+        rope.cylinder(a, d, 0.019, math.hypot(*d) + 0.002, 12)
+    out = []
+    for b, mat in ((posts, mats['brass']), (rope, mats['velvet'])):
+        obj = b.finish(lightmap=False)
+        obj.data.color_attributes.remove(obj.data.color_attributes['Color'])
+        obj.data.materials.append(mat)
+        out.append(obj)
+    return out
+
+
 def build(mats):
     h = _height()
     color, orm, normal = _textures(h)
@@ -136,6 +164,10 @@ def build(mats):
     bsdf.inputs['Emission Strength'].default_value = 1
     return [
         _grid('corner', corner_axis, corner_axis, soft, gold, corner=True),
-        _grid('edge', line(CUT, 1, 9), line(0, 0.5, 14), soft, gold, mirror=True),
+        _grid('edge', line(CUT, 1, 6), line(0, 0.5, 12), soft, gold, mirror=True),
+        # 離れた部屋で使う軽い額。細かい彫りは法線の画像に任せる
+        _grid('corner_far', [0, 0.12, 0.3, 0.5, CUT], [0, 0.12, 0.3, 0.5, CUT], soft, gold, corner=True),
+        _grid('edge_far', [CUT, 1], [0, 0.12, 0.3, 0.5], soft, gold, mirror=True),
         *_lamp(mats['brass'], glow),
+        *_gate(mats),
     ]

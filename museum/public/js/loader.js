@@ -5,12 +5,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const BASE = 'models/';
 
-// 映り込みをどの部屋の画像から取るか（名前の始まり）。ほかは第1展示室
-const ENTRANCE_SIDE = /^(entrance|michan|sign|wood)/;
-const COURT_SIDE = /^court/;
-// 部屋の形に合わせて映り込みを補正する面（部屋の内側の平らな面だけ）
-const BOX_PROJECTED = /^(entrance|room1)_(floor|walls|ceiling)|^court/;
-
 export async function loadMuseum(renderer, onProgress = () => {}) {
   const layout = await (await fetchOk(`${BASE}layout.json`)).json();
   const files = [...Object.values(layout.lightmaps), ...Object.values(layout.probes)].map((x) => x.file);
@@ -35,7 +29,24 @@ export async function loadMuseum(renderer, onProgress = () => {}) {
   const meshes = [];
   group.traverse((o) => { if (o.isMesh) meshes.push(o); });
   for (const mesh of meshes) light(mesh, layout, textures, env, renderer);
-  return { group, layout, frame: frame.scene, env };
+  return { group, layout, frame: frame.scene, env, addAnnexes: (n) => addAnnexes(group, n, layout, textures, env, renderer) };
+}
+
+// 増築は 1 室だけ作ってあるので、必要な数だけ東へ並べる。端は扉（annex_plug）で閉じる
+function addAnnexes(group, n, layout, textures, env, renderer) {
+  const parts = group.children.filter((o) => o.name.startsWith('annex_'));
+  const place = (part, dx) => {
+    const mesh = part.clone();
+    mesh.position.x += dx;
+    group.add(mesh);
+    light(mesh, layout, textures, env, renderer, dx);
+  };
+  const { step } = layout.annex;
+  for (const part of parts) {
+    if (part.name === 'annex_plug') place(part, step * (n - 1));
+    else for (let k = 0; k < n; k++) place(part, step * k);
+    part.removeFromParent();
+  }
 }
 
 async function fetchOk(url) {
@@ -47,6 +58,8 @@ async function fetchOk(url) {
 async function loadTexture(url) {
   const t = await new THREE.TextureLoader().loadAsync(url);
   t.colorSpace = THREE.SRGBColorSpace; // 明るさを scale で割り、sRGB で保存してある
+  t.generateMipmaps = false;           // なめらかな画像なので縮小版は要らない（スマホのメモリの節約）
+  t.minFilter = THREE.LinearFilter;
   return t;
 }
 
@@ -63,7 +76,8 @@ function makeEnvironments(renderer, layout, textures) {
   return env;
 }
 
-function light(mesh, layout, textures, env, renderer) {
+// dx … 増築を並べるときに、映り込みの箱を横へずらす量
+function light(mesh, layout, textures, env, renderer, dx = 0) {
   const name = mesh.name;
   // 同じ質感を複数の物で使っていても、光の画像は物ごとに違う
   const material = mesh.material.clone();
@@ -77,7 +91,8 @@ function light(mesh, layout, textures, env, renderer) {
     return;
   }
 
-  const probe = env[ENTRANCE_SIDE.test(name) ? 'entrance' : COURT_SIDE.test(name) ? 'court' : 'room1'];
+  const surface = layout.surfaces[name];
+  const probe = env[surface.probe];
   material.envMap = probe.map;
   // 館名は真上の照明を照り返す。映り込みの画像には照明の強い光が入っていないので、その分を足す
   material.envMapIntensity = probe.scale * (name === 'sign' ? 2.2 : 1);
@@ -88,22 +103,23 @@ function light(mesh, layout, textures, env, renderer) {
     material.lightMap.flipY = false;
     material.lightMapIntensity = baked.scale * Math.PI;
   }
-  patch(material, BOX_PROJECTED.test(name) ? probe : null);
+  patch(material, surface.box ? probe : null, dx);
 }
 
 // 標準の計算を 2 か所だけ変える。
 // 1. 拡散光は焼き付けた画像だけから取る（映り込みの画像からも足すと、光が二重になる）
 // 2. 映り込みを部屋の箱の形に合わせる（しないと、床に映る天窓が歩くたびについてくる）
-function patch(material, probe) {
+function patch(material, probe, dx) {
   material.onBeforeCompile = (shader) => {
     if (material.lightMap) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>',
         swap(THREE.ShaderChunk.lights_fragment_maps, 'irradiance += getIBLIrradiance( geometryNormal );', ''));
     }
     if (!probe) return;
-    shader.uniforms.boxMin = { value: new THREE.Vector3(...probe.box.min) };
-    shader.uniforms.boxMax = { value: new THREE.Vector3(...probe.box.max) };
-    shader.uniforms.probeAt = { value: new THREE.Vector3(...probe.position) };
+    const shift = new THREE.Vector3(dx, 0, 0);
+    shader.uniforms.boxMin = { value: new THREE.Vector3(...probe.box.min).add(shift) };
+    shader.uniforms.boxMax = { value: new THREE.Vector3(...probe.box.max).add(shift) };
+    shader.uniforms.probeAt = { value: new THREE.Vector3(...probe.position).add(shift) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vBoxPosition;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvBoxPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;');

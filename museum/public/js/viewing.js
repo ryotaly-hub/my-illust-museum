@@ -20,7 +20,7 @@ export function captionOf(work) {
   return {
     title: work.title,
     date: formatDate(work.date),
-    sections: [['コンセプト', work.concept], ['込めた思い', work.thoughts]]
+    sections: [['自己紹介', work.about], ['コンセプト', work.concept], ['込めた思い', work.thoughts]]
       .filter(([, text]) => text?.trim())
       .map(([label, text]) => ({ label, text: text.trim() })),
   };

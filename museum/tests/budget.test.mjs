@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { fitArtwork, frameParts } from '../public/js/fit.js';
+import { planRooms, roomSteps, VISIBLE_STEPS } from '../public/js/rooms.js';
 
 const PUBLIC = new URL('../public/', import.meta.url);
 const MODELS = new URL('models/', PUBLIC);
@@ -17,17 +18,23 @@ const triangles = (g, node) => g.meshes[node.mesh].primitives
   .reduce((n, p) => n + g.accessors[p.indices ?? p.attributes.POSITION].count / 3, 0);
 const NO_LIGHTMAP = new Set(['glass', 'olive_bark', 'olive_leaf']);
 
-test('建物と額6枚の三角形は 300,000 以下', () => {
+test('100点飾っても、どの部屋でも三角形は 300,000 以下（いる部屋だけ細かい額）', () => {
   const building = glb('building.glb');
   const frame = glb('frame.glb');
   const part = (name) => triangles(frame, frame.nodes.find((n) => n.name === name));
-  let total = building.nodes.filter((n) => n.mesh !== undefined).reduce((n, x) => n + triangles(building, x), 0);
-  for (const s of layout.slots) {
+  const plan = planRooms(layout, 100);
+  const shell = building.nodes.filter((n) => n.mesh !== undefined)
+    .reduce((n, x) => n + triangles(building, x) * (x.name.startsWith('annex_') ? plan.annexes : 1), 0);
+  const cost = (s, far) => {
     const a = fitArtwork(4, 3, s.maxW, s.maxH);
-    total += 4 * part('corner') + frameParts(a.w, a.h).edges.reduce((n, e) => n + e.count, 0) * part('edge')
-      + part('lamp') + part('lamp_glow');
+    return 4 * part(`corner${far}`) + frameParts(a.w, a.h).edges.reduce((n, e) => n + e.count, 0) * part(`edge${far}`)
+      + part('lamp') + part('lamp_glow') + 8;
+  };
+  for (const room of Object.keys(plan.boxes)) {
+    const steps = roomSteps(plan, room);
+    const total = plan.slots.slice(0, 100).filter((s) => steps.get(s.room) <= VISIBLE_STEPS).reduce((n, s) => n + cost(s, s.room === room ? '' : '_far'), shell);
+    assert.ok(total <= 300000, `${room}: ${total}`);
   }
-  assert.ok(total <= 300000, `${total}`);
 });
 
 test('建物のメッシュには焼き付け用の UV と光の画像がある', () => {

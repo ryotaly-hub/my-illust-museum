@@ -22,6 +22,7 @@ FLAT = {
     'water': ((0.012, 0.045, 0.05), 0, 0.02),
     'bark': ((0.20, 0.16, 0.12), 0, 0.9),
     'leaf': ((0.16, 0.20, 0.09), 0, 0.6),
+    'velvet': ((0.20, 0.008, 0.015), 0, 0.85),
 }
 
 
@@ -115,6 +116,13 @@ def make_all():
         bsdf.inputs['Roughness'].default_value = rough
         mats[name] = mat
 
+    mat, nodes, links, bsdf = principled('pen')   # 色は頂点の色から取る
+    attr = nodes.new('ShaderNodeVertexColor')
+    attr.layer_name = 'Color'
+    links.new(attr.outputs[0], bsdf.inputs['Base Color'])
+    bsdf.inputs['Roughness'].default_value = 0.28
+    mats['pen'] = mat
+
     mat, nodes, links, bsdf = principled('glass')
     bsdf.inputs['Base Color'].default_value = (0.9, 0.96, 0.95, 1)
     bsdf.inputs['Roughness'].default_value = 0.02
@@ -136,5 +144,5 @@ def assign(mats):
             uv = np.empty(len(layer.uv) * 2, np.float32)
             layer.uv.foreach_get('vector', uv)
             layer.uv.foreach_set('vector', uv / scale)
-        if 'Color' in obj.data.color_attributes and not (key.startswith('travertine') or obj.get('vertex_light')):
+        if 'Color' in obj.data.color_attributes and not (key.startswith(('travertine', 'pen')) or obj.get('vertex_light')):
             obj.data.color_attributes.remove(obj.data.color_attributes['Color'])

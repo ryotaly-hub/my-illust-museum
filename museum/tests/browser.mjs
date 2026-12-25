@@ -22,7 +22,8 @@ async function withChrome(args, fn) {
   }
 }
 
-test('ブラウザでの確認', { concurrency: true }, async (t) => {
+// 館内が大きく、全部を一度に開くと描画の順番待ちで止まるので、6 件ずつ動かす
+test('ブラウザでの確認', { concurrency: 6, timeout: 180000 }, async (t) => {
   await Promise.all([
     t.test('館内を読み込める。エラーは出ない', () => withChrome([], async (c) => {
       assert.equal(await c.open(normal.url), 'ready');
@@ -80,33 +81,34 @@ test('ブラウザでの確認', { concurrency: true }, async (t) => {
     t.test('絵を押すと正面まで歩いて解説が出る。もう一度押すと絵が大きくなり、前後の絵へ移れる', () => withChrome([], async (c) => {
       assert.equal(await c.open(`${normal.url}?view=room1&perf`, { width: 1000, height: 563 }), 'ready');
       assert.equal(await captionTitle(c), null);
-      await click(c, 393, 293);
-      assert.ok(await until(async () => await captionTitle(c) === 'しあわせサイクリング', 9000), '解説が出ない');
-      assert.ok(await until(async () => /2024年5月3日[\s\S]*コンセプト[\s\S]*込めた思い/.test(await c.evaluate('document.getElementById("caption").innerText')), 2000), '解説の中身が見えない');
-      assert.equal(await c.evaluate('document.getElementById("prev").disabled'), true);
+      await click(c, 156, 290);
+      assert.ok(await until(async () => await captionTitle(c) === 'キリンのティータイム', 12000), '解説が出ない');
+      assert.ok(await until(async () => /2023年11月[\s\S]*コンセプト[\s\S]*込めた思い/.test(await c.evaluate('document.getElementById("caption").innerText')), 2000), '解説の中身が見えない');
+      assert.equal(await c.evaluate('document.getElementById("prev").disabled'), false);
 
       await click(c, 310, 280);
       assert.equal(await c.evaluate('document.getElementById("zoom").open'), true);
       const before = await at(c);
       await key(c, 'KeyW', 'w', 600);
-      await key(c, 'ArrowRight', 'ArrowRight');
-      assert.equal(await c.evaluate('document.getElementById("zoom-title").textContent'), 'キリンのティータイム');
+      await key(c, 'ArrowLeft', 'ArrowLeft');
+      assert.equal(await c.evaluate('document.getElementById("zoom-title").textContent'), 'しあわせサイクリング');
+      assert.equal(await c.evaluate('document.getElementById("zoom-prev").disabled'), true);
       await key(c, 'Escape', 'Escape');
       assert.equal(await c.evaluate('document.getElementById("zoom").open'), false);
-      assert.ok(await until(async () => await captionTitle(c) === 'キリンのティータイム', 3000), '閉じたあと、最後に見た絵の前にいない');
+      assert.ok(await until(async () => await captionTitle(c) === 'しあわせサイクリング', 3000), '閉じたあと、最後に見た絵の前にいない');
       assert.notDeepEqual(await at(c), before);
       assert.deepEqual(c.errors, []);
     })),
     t.test('自動で歩いている途中に自分で動かすと、自動の歩きをやめる', () => withChrome([], async (c) => {
       await c.open(`${normal.url}?view=room1&perf`, { width: 1000, height: 563 });
-      await click(c, 393, 293);
+      await click(c, 156, 290);
       await sleep(900);
       await key(c, 'KeyS', 's', 200);
       await sleep(1200);
       const a = await at(c);
       await sleep(1200);
       assert.deepEqual(await at(c), a);
-      assert.ok(a.x > -4, `絵の前まで行ってしまった ${a.x}`);
+      assert.ok(a.x > -1, `絵の前まで行ってしまった ${a.x}`);
     })),
     t.test('床を押すとそこまで歩き、なぞっただけでは歩かない', () => withChrome([], async (c) => {
       await c.open(`${normal.url}?view=entrance&perf`, { width: 1000, height: 563 });
@@ -146,14 +148,28 @@ test('ブラウザでの確認', { concurrency: true }, async (t) => {
       await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
       await c.open(`${normal.url}?view=art`, { width: 1000, height: 563 });
       await until(async () => await captionTitle(c) === 'しあわせサイクリング', 4000);
-      for (let i = 0; i < 3; i++) { // 動きを減らす設定では、歩かずにすぐ移る
+      for (const title of ['キリンのティータイム', '朝ごはんの大行進', '題名だけの絵']) { // 動きを減らす設定では、歩かずにすぐ移る
         await c.evaluate('document.getElementById("next").click()');
-        await sleep(200);
+        assert.ok(await until(async () => await captionTitle(c) === title, 2000), title);
       }
-      assert.equal(await captionTitle(c), '題名だけの絵');
       assert.equal(await c.evaluate('document.getElementById("caption-text").childElementCount'), 0);
       assert.equal(await c.evaluate('getComputedStyle(document.getElementById("caption-date")).display'), 'none');
     })),
+    t.test('みっちゃんの間では紹介が出る。絵ではないので、前後の絵と拡大のボタンは出ない', () => withChrome([], async (c) => {
+      await c.open(`${normal.url}?view=michan`, { width: 1000, height: 563 });
+      await click(c, 555, 255);
+      assert.ok(await until(async () => await captionTitle(c) === 'みっちゃん', 9000));
+      assert.ok(await until(async () => /自己紹介/.test(await c.evaluate('document.getElementById("caption").innerText')), 2000));
+      assert.equal(await c.evaluate('getComputedStyle(document.querySelector(".caption-buttons")).display'), 'none');
+      await click(c, 310, 280);
+      assert.equal(await c.evaluate('document.getElementById("zoom").open'), false);
+      assert.deepEqual(c.errors, []);
+    })),
+    ...[0, 7, 100].map((n) => t.test(`絵が ${n} 点でも入館できる。エラーは出ない`, () => withChrome([], async (c) => {
+      assert.equal(await c.open(`${normal.url}?works=${n}`), 'ready');
+      await sleep(1500);
+      assert.deepEqual(c.errors, []);
+    }))),
     t.test('W キーで第1展示室へ歩き、押したまま画面を離れると止まる', () => withChrome([], async (c) => {
       assert.equal(await c.open(`${normal.url}?perf`), 'ready');
       await c.send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'KeyW', key: 'w' });
@@ -215,7 +231,7 @@ async function click(c, x, y) {
 }
 
 async function key(c, code, name, hold = 0) {
-  const windowsVirtualKeyCode = { Escape: 27, ArrowRight: 39 }[code];
+  const windowsVirtualKeyCode = { Escape: 27, ArrowLeft: 37, ArrowRight: 39 }[code];
   await c.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', code, key: name, windowsVirtualKeyCode });
   await sleep(hold);
   await c.send('Input.dispatchKeyEvent', { type: 'keyUp', code, key: name, windowsVirtualKeyCode });

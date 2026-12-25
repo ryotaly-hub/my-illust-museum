@@ -1,7 +1,10 @@
-"""建物の寸法と絵の位置（元データ）。bpy を使わない。
+"""建物の寸法・扉・絵の位置（元データ）。bpy を使わない。
 
 座標はブラウザ（Three.js）と同じ：x 右、y 上、奥が -z。単位はメートル。
 壁は部屋の境目の線を中心に、厚さ WALL で立てる。
+
+第1〜第4展示室は 16×7m の同じ形を、中庭の中心 C のまわりに 90 度ずつ回して風車形に組む。
+部屋の中の物は「第1展示室だったらどこか」の座標（以下、第1の座標）で書き、turn() で回す。
 """
 import json
 import math
@@ -15,94 +18,199 @@ RAIL = 0.16      # 額の幅
 CORNER = 0.224   # 角の部品の 1 辺
 EDGE = 0.192     # 辺の部品の長さ
 
+C = (-0.5, -17.5)  # 中庭の中心
+
+
+def turn(k, x, z):
+    """第1の座標を、k 部屋ぶん（時計回りに 90 度ずつ）回す"""
+    dx, dz = x - C[0], z - C[1]
+    for _ in range(k % 4):
+        dx, dz = -dz, dx
+    return round(C[0] + dx, 6), round(C[1] + dz, 6)
+
+
+def turn_rect(k, x0, x1, z0, z1):
+    (ax, az), (bx, bz) = turn(k, x0, z0), turn(k, x1, z1)
+    return min(ax, bx), max(ax, bx), min(az, bz), max(az, bz)
+
+
 # 部屋（壁の中心線）: x0, x1, z0（奥）, z1（手前）, 高さ
 ENTRANCE = (-4.0, 4.0, -6.0, 0.0, 4.5)
-ROOM1 = (-10.0, 4.0, -13.0, -6.0, 5.0)
-MICHAN = (-7.5, -4.0, -5.0, -1.0, 3.6)   # みっちゃんの間（試作では仮の小部屋）
+ROOM1 = (-12.0, 4.0, -13.0, -6.0, 5.0)
+GALLERIES = [(*turn_rect(k, *ROOM1[:4]), ROOM1[4]) for k in range(4)]
+COURT = (-5.0, 4.0, -22.0, -13.0, 5.9)
+MICHAN = (-10.0, -4.0, -6.0, 0.0, 3.8)
+SMALL = (4.0, 11.0, -6.0, 0.0, 4.4)
+ANNEX = (11.0, 23.0, -17.4, -10.4, 5.0)
+ANNEX_STEP = ANNEX[1] - ANNEX[0]   # 増築を増やすとき、東へずらす長さ
+
+ROOMS = {
+    'entrance': ENTRANCE, **{f'room{k + 1}': r for k, r in enumerate(GALLERIES)},
+    'court': COURT, 'small': SMALL, 'michan': MICHAN, 'annex': ANNEX,
+}
 
 DOOR_H = 3.0
-HALL_DOOR = (-1.0, 1.0)       # 玄関 → 第1展示室（x の範囲、z = -6）
-MICHAN_DOOR = (-4.0, -2.0)    # 玄関 → みっちゃんの間（z の範囲、x = -4）
+
+
+def _door(id, a, b, axis, at, u0, u1):
+    return dict(id=id, a=a, b=b, axis=axis, at=at, u0=u0, u1=u1)
+
+
+def _door_turned(id, a, b, k, z, x0, x1):
+    """第1の座標で、北か南の壁（z）にある扉を回す"""
+    ax, bx, az, bz = turn_rect(k, x0, x1, z, z)
+    return _door(id, a, b, 'x', az, ax, bx) if abs(az - bz) < 1e-6 else _door(id, a, b, 'z', ax, az, bz)
+
+
 FRONT_DOOR = (-1.0, 1.0)      # 正面の扉（x の範囲、z = 0。閉じている）
-GLASS = (-2.0, 3.0, 3.8)      # 中庭側のガラス（x の範囲と高さ、z = -13）
+DOORS = [
+    _door('hall', 'entrance', 'room1', 'x', -6.0, -1.0, 1.0),
+    _door('michan', 'entrance', 'michan', 'z', -4.0, -4.0, -2.0),
+    _door('small-hall', 'entrance', 'small', 'z', 4.0, -4.0, -2.0),
+    *[_door_turned(f'{k + 1}-{k + 2}', f'room{k + 1}', f'room{k + 2}', k, -13.0, -7.7, -5.7) for k in range(3)],
+    _door('4-small', 'room4', 'small', 'x', -6.0, 8.2, 10.2),
+    _door('4-annex', 'room4', 'annex', 'z', 11.0, -14.9, -12.9),
+]
+ANNEX_END = _door('annex-end', 'annex', 'annex', 'z', ANNEX[1], -14.9, -12.9)   # 次の増築への扉
+
+# 中庭側のガラス（第1の座標で x の範囲と高さ）。真ん中の 1 枚分は開いていて通れる
+GLASS = (-4.0, 3.0, 3.8)
+GLASS_DOOR = (-1.45, 0.45)
+GLASSES = []
+for _k in range(4):
+    _w = _door_turned(f'glass-{_k + 1}', f'room{_k + 1}', 'court', _k, -13.0, GLASS[0], GLASS[1])
+    _d = _door_turned(f'court-{_k + 1}', f'room{_k + 1}', 'court', _k, -13.0, *GLASS_DOOR)
+    GLASSES.append(dict(wall=_w, door=_d))
 
 # 天窓: x0, x1, z0, z1, 立ち上がりの高さ
-ROOM1_SKYLIGHT = (-9.0, 3.0, -10.25, -8.75, 0.8)
-ENTRANCE_SKYLIGHT = (-0.6, 2.6, -5.2, -2.6, 0.6)
+SKYLIGHTS = {
+    'entrance': (-0.6, 2.6, -5.2, -2.6, 0.6),
+    **{f'room{k + 1}': (*turn_rect(k, -11.0, 3.0, -10.25, -8.75), 0.8) for k in range(4)},
+    'small': (5.4, 9.6, -3.7, -2.3, 0.6),
+    'annex': (12.5, 21.5, -14.65, -13.15, 0.8),
+}
 
-BENCH = (-5.2, -3.4, -10.2, -9.6, 0.44)   # x0, x1, z0, z1, 高さ
+# ベンチ: x0, x1, z0, z1。絵の正面に立つ位置をふさがない
+BENCH_H = 0.44
+BENCHES = [turn_rect(0, -5.8, -4.0, -9.8, -9.2), turn_rect(1, -4.9, -3.1, -9.8, -9.2),
+           turn_rect(2, -4.9, -3.1, -9.8, -9.2), turn_rect(3, -0.25, 1.55, -9.8, -9.2)]
+
+POOL = (-2.5, 1.5, -19.5, -15.5)        # 水盤
+PLANTER = (-1.2, 0.2, -18.2, -16.8)     # 水盤の真ん中の植え込み
+PEN_TABLE = (-7.8, -6.2, -0.85, -0.3)   # みっちゃんの間の、サインペンの台
 
 SUN_DIR = (-5.0, -5.8, 3.0)   # 日差しの進む向き
 
 ART_Y = 1.65
-WEST, SOUTH, NORTH = math.pi / 2, math.pi, 0.0   # 絵の正面の向き（その壁に掛けたとき）
-SLOTS = [
-    # id, x, z, yaw, 最大の幅, 最大の高さ（額を含む）
-    ('r1-1', ROOM1[0] + H, -9.9, WEST, 2.6, 2.2),
-    ('r1-2', -8.0, ROOM1[3] - H, SOUTH, 1.8, 1.8),
-    ('r1-3', -5.5, ROOM1[3] - H, SOUTH, 1.8, 1.8),
-    ('r1-4', -3.0, ROOM1[3] - H, SOUTH, 1.8, 1.8),
-    ('r1-5', -5.0, ROOM1[2] + H, NORTH, 1.8, 1.8),
-    ('r1-6', -8.0, ROOM1[2] + H, NORTH, 1.8, 1.8),
-]
+EAST, WEST, SOUTH, NORTH = -math.pi / 2, math.pi / 2, math.pi, 0.0   # 絵の正面の向き（その壁に掛けたとき）
 
 
-def _wall_x(x0, x1, z, gaps=()):
-    """x 方向に伸びる壁。gaps は通れる開口の x の範囲"""
-    out, at = [], x0 - H
-    for g0, g1 in sorted(gaps):
-        out.append((at, g0, z - H, z + H))
-        at = g1
-    out.append((at, x1 + H, z - H, z + H))
+def _slot(room, n, x, z, yaw, w, h):
+    return dict(id=f'{room}-{n}', room=room, x=x, y=ART_Y, z=z, yaw=yaw, maxW=w, maxH=h)
+
+
+def _gallery_slots(k, items):
+    """第1の座標の (x, z, yaw, 幅, 高さ) を回して並べる"""
+    out = []
+    for n, (x, z, yaw, w, h) in enumerate(items):
+        wx, wz = turn(k, x, z)
+        out.append(_slot(f'room{k + 1}', n + 1, wx, wz, math.remainder(yaw - k * math.pi / 2, 2 * math.pi), w, h))
     return out
 
 
-def _wall_z(z0, z1, x, gaps=()):
-    """z 方向に伸びる壁。gaps は通れる開口の z の範囲"""
-    return [(c, d, a, b) for a, b, c, d in _wall_x(z0, z1, x, gaps)]
+_S, _N, _W, _E = ROOM1[3] - H, ROOM1[2] + H, ROOM1[0] + H, ROOM1[1] - H
+_outer = lambda *xs: [(x, _S, SOUTH, 1.9, 1.9) for x in xs]
+_far, _inner = (_W, -9.5, WEST, 2.6, 2.2), (-10.0, _N, NORTH, 1.9, 1.9)
+# 順路の順（この順に、新しい絵から飾る）
+SLOTS = [
+    *_gallery_slots(0, [(_E, -9.5, EAST, 2.6, 2.2), *_outer(-3.4, -6.4, -9.4), _far, _inner]),
+    *_gallery_slots(1, [*_outer(2.0, -2.0, -6.0, -10.0), _far, _inner]),
+    *_gallery_slots(2, [*_outer(2.0, -2.0, -6.0, -10.0), _far, _inner]),
+    *_gallery_slots(3, [*_outer(2.2, -0.9, -7.2, -10.2)]),
+    _slot('room4', 5, 5.7, -6 - H, SOUTH, 1.9, 1.9),
+    _slot('room4', 6, 4 + H, -8.0, WEST, 1.9, 1.9),
+    _slot('small', 1, 11 - H, -3.0, EAST, 2.2, 1.9),
+    _slot('small', 2, 9.2, -H, SOUTH, 1.9, 1.9),
+    _slot('small', 3, 6.2, -H, SOUTH, 1.9, 1.9),
+    _slot('small', 4, 6.0, -6 + H, NORTH, 1.9, 1.9),
+]
+ANNEX_SLOTS = [
+    *[_slot('annex', n + 1, x, ANNEX[2] + H, NORTH, 1.9, 1.9) for n, x in enumerate((12.9, 15.6, 18.4, 21.1))],
+    *[_slot('annex', n + 5, x, ANNEX[3] - H, SOUTH, 1.9, 1.9) for n, x in enumerate((21.1, 18.4, 15.6, 12.9))],
+]
+PORTRAIT = dict(_slot('michan', 1, MICHAN[0] + H, -3.0, WEST, 1.9, 2.3), y=1.75)   # みっちゃんの肖像
+
+
+def _rect(a, b, c, d, **more):
+    return dict(minX=a, maxX=b, minZ=c, maxZ=d, **more)
+
+
+def _walls(rooms, doors):
+    """部屋の四方の壁の当たり判定。同じ線の上にある扉とガラスの分は空ける"""
+    out = []
+    gaps = doors + [g['wall'] for g in GLASSES]
+    for x0, x1, z0, z1, _ in rooms:
+        for axis, at, lo, hi in (('x', z0, x0, x1), ('x', z1, x0, x1), ('z', x0, z0, z1), ('z', x1, z0, z1)):
+            u = lo - H
+            here = sorted((g['u0'], g['u1']) for g in gaps
+                          if g['axis'] == axis and abs(g['at'] - at) < 1e-6 and lo <= g['u0'] and g['u1'] <= hi)
+            for g0, g1 in [*here, (hi + H, None)]:
+                r = (u, g0, at - H, at + H) if axis == 'x' else (at - H, at + H, u, g0)
+                out.append(_rect(*(round(v, 6) for v in r)))
+                u = g1
+    return out
 
 
 def colliders():
-    ex0, ex1, ez0, ez1, _ = ENTRANCE
-    rx0, rx1, rz0, rz1, _ = ROOM1
-    mx0, mx1, mz0, mz1, _ = MICHAN
-    rects = [
-        *_wall_x(rx0, rx1, rz0),
-        *_wall_x(rx0, rx1, rz1, [HALL_DOOR]),
-        *_wall_z(rz0, rz1, rx0),
-        *_wall_z(rz0, rz1, rx1),
-        *_wall_x(ex0, ex1, ez1),
-        *_wall_z(ez0, ez1, ex0, [MICHAN_DOOR]),
-        *_wall_z(ez0, ez1, ex1),
-        *_wall_x(mx0, mx1, mz0),
-        *_wall_x(mx0, mx1, mz1),
-        *_wall_z(mz0, mz1, mx0),
-    ]
-    low = [BENCH[:4]]   # 通れないが、向こうは見える物
-    box = lambda a, b, c, d: dict(minX=a, maxX=b, minZ=c, maxZ=d)
-    return [box(*r) for r in rects] + [{**box(*r), 'low': True} for r in low]
+    out = _walls([r for n, r in ROOMS.items() if n not in ('annex', 'court')], DOORS)
+    # low … 通れないが、向こうは見える物
+    for g in GLASSES:
+        w, d = g['wall'], g['door']
+        for u0, u1 in ((w['u0'], d['u0']), (d['u1'], w['u1'])):
+            r = (u0, u1, w['at'] - 0.06, w['at'] + 0.06) if w['axis'] == 'x' else (w['at'] - 0.06, w['at'] + 0.06, u0, u1)
+            out.append(_rect(*r, low=True))
+    out += [_rect(*b, low=True) for b in (*BENCHES, POOL, PEN_TABLE)]
+    unique = []
+    for c in out:
+        if c not in unique:
+            unique.append(c)
+    return unique
 
 
-def _room(r):
+def _box(r):
     return {'min': [r[0], 0, r[2]], 'max': [r[1], r[4], r[3]]}
 
 
 def layout():
     q = math.pi / 2
+    view = lambda x, z, yaw, pitch=0.03: dict(x=x, z=z, yaw=yaw, pitch=pitch)
     return {
-        'version': 1,
+        'version': 2,
         'eye': EYE,
         'spawn': {'x': 0, 'z': -1, 'yaw': 0},
         'views': {
-            'entrance': {'x': 0, 'z': -1, 'yaw': 0, 'pitch': 0.04},
-            'room1': {'x': 2.6, 'z': -7.4, 'yaw': 1.16, 'pitch': 0.03},
-            'art': {'x': -7.2, 'z': -9.9, 'yaw': q, 'pitch': 0.02},
+            'entrance': view(0, -1, 0, 0.04),
+            'room1': view(2.6, -7.4, 1.16),
+            'art': view(1.0, -9.5, -q, 0.02),
+            'court': view(-4.2, -13.8, -0.75, 0.05),
+            'room2': view(-6.4, -14.2, 0.35),
+            'room3': view(-3.4, -27.4, -q - 0.35),
+            'room4': view(9.6, -20.6, math.pi - 0.35),
+            'small': view(5.0, -1.2, -1.1),
+            'michan': view(-4.8, -4.7, 2.0, -0.02),
+            'annex': view(12.0, -13.9, -q),
         },
+        'doorHeight': DOOR_H,
         'colliders': colliders(),
-        'slots': [dict(id=i, x=x, y=ART_Y, z=z, yaw=yaw, maxW=w, maxH=h) for i, x, z, yaw, w, h in SLOTS],
-        'rooms': {'entrance': _room(ENTRANCE), 'room1': _room(ROOM1), 'michan': _room(MICHAN)},
+        'doors': DOORS + [g['door'] for g in GLASSES],
+        'slots': SLOTS,
+        'portrait': PORTRAIT,
+        'annex': {'step': ANNEX_STEP, 'colliders': _walls([ANNEX], [d for d in DOORS if d['id'] == '4-annex'] + [ANNEX_END]),
+                  'slots': ANNEX_SLOTS, 'end': ANNEX_END},
+        'rooms': {name: _box(r) for name, r in ROOMS.items()},
         'lightmaps': {},
         'probes': {},
+        'surfaces': {},
     }
 
 
