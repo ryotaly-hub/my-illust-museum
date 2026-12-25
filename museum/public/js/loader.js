@@ -5,10 +5,31 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const BASE = 'models/';
 
-export async function loadMuseum(renderer, onProgress = () => {}) {
-  const layout = await (await fetchOk(`${BASE}layout.json`)).json();
-  const files = [...Object.values(layout.lightmaps), ...Object.values(layout.probes)].map((x) => x.file);
-  const total = files.length + 2;
+// 外観と前庭。入館したら dispose() で捨てる
+export async function loadOutside(renderer, onProgress) {
+  const data = await (await fetchOk(`${BASE}exterior.json`)).json();
+  const { group, files: [sky], dispose } = await loadScene(renderer, 'exterior', data, [loadTexture(BASE + data.sky.file)], onProgress);
+  const { azimuth, low, high, scale } = data.sky; // 見える範囲だけを切り出した空。左右 ±azimuth 度、上下 low〜high 度
+  const rad = THREE.MathUtils.degToRad;
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(90, 48, 24, 1.5 * Math.PI - rad(azimuth), 2 * rad(azimuth), rad(90 - high), rad(high - low)),
+    new THREE.MeshBasicMaterial({ map: sky, side: THREE.BackSide, color: new THREE.Color().setScalar(scale) }),
+  );
+  dome.scale.x = -1; // 内側から見ると左右が逆になるので、戻す
+  group.add(dome);
+  return { group, view: data.view, dispose };
+}
+
+export async function loadMuseum(renderer, layout, onProgress) {
+  const gltf = new GLTFLoader();
+  const { group, env, textures, files: [frame] } = await loadScene(renderer, 'building', layout, [gltf.loadAsync(`${BASE}frame.glb`)], onProgress);
+  return { group, frame: frame.scene, env, addAnnexes: (n) => addAnnexes(group, n, layout, textures, env, renderer) };
+}
+
+// 焼き付けた建物 1 つ分（形・木・光の画像・映り込み）。others … いっしょに待つ、ほかのファイル
+async function loadScene(renderer, name, data, others, onProgress) {
+  const files = [...Object.values(data.lightmaps), ...Object.values(data.probes)].map((x) => x.file);
+  const total = files.length + others.length + 2;
   let done = 0;
   const count = (x) => {
     done += 1;
@@ -18,18 +39,30 @@ export async function loadMuseum(renderer, onProgress = () => {}) {
 
   const textures = new Map();
   const gltf = new GLTFLoader();
-  const [building, frame] = await Promise.all([
-    gltf.loadAsync(`${BASE}building.glb`).then(count),
-    gltf.loadAsync(`${BASE}frame.glb`).then(count),
+  const [main, trees, ...loaded] = await Promise.all([
+    gltf.loadAsync(`${BASE}${name}.glb`).then(count),
+    gltf.loadAsync(`${BASE}${name}_trees.glb`).then(count),
+    ...others.map((x) => x.then(count)),
     ...files.map(async (file) => textures.set(file, count(await loadTexture(BASE + file)))),
   ]);
 
-  const env = makeEnvironments(renderer, layout, textures);
-  const group = building.scene;
+  const env = makeEnvironments(renderer, data, textures);
+  const group = main.scene;
+  group.add(...trees.scene.children);
   const meshes = [];
   group.traverse((o) => { if (o.isMesh) meshes.push(o); });
-  for (const mesh of meshes) light(mesh, layout, textures, env, renderer);
-  return { group, layout, frame: frame.scene, env, addAnnexes: (n) => addAnnexes(group, n, layout, textures, env, renderer) };
+  for (const mesh of meshes) light(mesh, data, textures, env, renderer);
+  const dispose = () => {
+    group.removeFromParent();
+    group.traverse((o) => {
+      if (!o.isMesh) return;
+      o.geometry.dispose();
+      for (const v of Object.values(o.material)) if (v?.isTexture) v.dispose();
+      o.material.dispose();
+    });
+    for (const { target } of Object.values(env)) target.dispose();
+  };
+  return { group, env, textures, files: loaded, dispose };
 }
 
 // 増築は 1 室だけ作ってあるので、必要な数だけ東へ並べる。端は扉（annex_plug）で閉じる
@@ -69,7 +102,8 @@ function makeEnvironments(renderer, layout, textures) {
   for (const [name, probe] of Object.entries(layout.probes)) {
     const source = textures.get(probe.file);
     source.mapping = THREE.EquirectangularReflectionMapping;
-    env[name] = { ...probe, map: pmrem.fromEquirectangular(source).texture };
+    const target = pmrem.fromEquirectangular(source);
+    env[name] = { ...probe, target, map: target.texture };
     source.dispose();
   }
   pmrem.dispose();
@@ -84,14 +118,14 @@ function light(mesh, layout, textures, env, renderer, dx = 0) {
   mesh.material = material;
   if (material.map) material.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
-  if (layout.vertexLight && name.startsWith('olive')) { // 木は光を頂点の色に焼き付けてある
+  const surface = layout.surfaces[name];
+  if (surface.vertex) { // 木は光を頂点の色に焼き付けてある
     mesh.material = new THREE.MeshBasicMaterial({
       vertexColors: true, side: THREE.DoubleSide, color: new THREE.Color().setScalar(layout.vertexLight),
     });
     return;
   }
 
-  const surface = layout.surfaces[name];
   const probe = env[surface.probe];
   material.envMap = probe.map;
   // 館名は真上の照明を照り返す。映り込みの画像には照明の強い光が入っていないので、その分を足す

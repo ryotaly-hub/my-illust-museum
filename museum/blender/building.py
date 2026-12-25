@@ -234,8 +234,10 @@ def door_lining(wood, axis, at, span, top, depth=D.WALL, lip=0.09, proud=0.02):
     add(a0 + 0.03, a1 - 0.03, top - 0.03, top + lip)
 
 
-def front_door(wood, brass):
-    """正面の両開き扉（内側から見た面）。縦に溝を入れたオークと、長い真鍮の取っ手"""
+def front_door():
+    """正面の両開き扉（内側から見た面）。縦に溝を入れたオークと、長い真鍮の取っ手。
+    オープニングの間は隠すので、ほかの木や真鍮とは別の物にする"""
+    wood, brass = Builder('front_door', 'oak'), Builder('front_handle', 'brass')
     x0, x1 = D.FRONT_DOOR
     z = D.ENTRANCE[3] - H
     for a, b in ((x0 + 0.03, -0.004), (0.004, x1 - 0.03)):
@@ -249,6 +251,8 @@ def front_door(wood, brass):
         brass.cylinder((x, 0.75, z - 0.05), (0, 1, 0), 0.016, 1.5)
         for y in (0.9, 2.1):
             brass.cylinder((x, y, z - 0.05), (0, 0, 1), 0.009, 0.08, 12)
+    for b in (wood, brass):
+        b.finish(probe='entrance')
 
 
 def skylight_fins(metal, skylight, top, step=1.5):
@@ -325,7 +329,10 @@ def courtyard():
     water = Builder('court_water', 'water')
     water.panels((px0, -0.04, pz1), X, -Z, px1 - px0, pz1 - pz0, 99, 99, joint=0)
     water.finish(probe='court', box=True)
-    olive_tree(((x0 + x1) / 2, 0.42, (z0 + z1) / 2))
+    bark, leaf = Builder('olive_bark', 'bark'), Builder('olive_leaf', 'leaf')
+    olive_tree(((x0 + x1) / 2, 0.42, (z0 + z1) / 2), bark, leaf)
+    for b in (bark, leaf):
+        b.finish(lightmap=False, probe='court')['vertex_light'] = True
 
 
 PEN_COLORS = [(0.62, 0.02, 0.03), (0.85, 0.22, 0.01), (0.85, 0.55, 0.02), (0.03, 0.30, 0.07),
@@ -354,10 +361,9 @@ def pen_table(wood, brass):
     pens.finish(probe='michan')
 
 
-def olive_tree(base):
+def olive_tree(base, bark, leaf, seed=7, scale=1.0):
     """幹と枝は細くなる筒、葉は小さなひし形。光は頂点の色に焼き付ける"""
-    rng = random.Random(7)
-    bark, leaf = Builder('olive_bark', 'bark'), Builder('olive_leaf', 'leaf')
+    rng = random.Random(seed)
     tips = []
 
     def limb(p, d, r, length, depth):
@@ -386,36 +392,34 @@ def olive_tree(base):
                 spread = Vector((rng.uniform(-1, 1), rng.uniform(0.0, 0.8), rng.uniform(-1, 1)))
                 limb(p, (d * 0.55 + spread * 0.8).normalized(), r * 0.68, length * rng.uniform(.62, .82), depth + 1)
 
-    limb(Vector(base) - Vector((0, 0.05, 0)), Vector((0.08, 1, 0.05)).normalized(), 0.15, 1.25, 0)
+    limb(Vector(base) - Vector((0, 0.05, 0)), Vector((0.08, 1, 0.05)).normalized(), 0.15 * scale, 1.25 * scale, 0)
     for p, d in tips:
         for _ in range(7):
-            c = p + Vector((rng.gauss(0, .11), rng.gauss(0, .09), rng.gauss(0, .11)))
+            c = p + Vector((rng.gauss(0, .11), rng.gauss(0, .09), rng.gauss(0, .11))) * scale
             along = (d + Vector((rng.uniform(-1, 1), rng.uniform(-.6, .8), rng.uniform(-1, 1)))).normalized()
             across = along.cross(Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1)))).normalized()
             ln, wd = rng.uniform(.055, .085), rng.uniform(.012, .018)
             leaf.quad([c - along * ln / 2, c + across * wd, c + along * ln / 2, c - across * wd],
                       [(0, .5), (.5, 1), (1, .5), (.5, 0)], rng.uniform(.75, 1.1))
-    bark.finish(lightmap=False, probe='court')['vertex_light'] = True
-    leaf.finish(lightmap=False, probe='court')['vertex_light'] = True
 
 
-def sign(font_path):
-    """玄関の正面、開口の上に掛ける真鍮の館名"""
-    curve = bpy.data.curves.new('sign', 'FONT')
+def sign(font_path, name='sign', size=0.42, at=(0, 3.72, D.ENTRANCE[2] + H + 0.035), probe='entrance', bevel=0.0025, material='brass'):
+    """館名。玄関の正面と、外観の壁に掛ける"""
+    curve = bpy.data.curves.new(name, 'FONT')
     curve.body = "Michan's Museum"
     if font_path:
         curve.font = bpy.data.fonts.load(str(font_path))
-    curve.size, curve.align_x, curve.align_y = 0.42, 'CENTER', 'CENTER'
+    curve.size, curve.align_x, curve.align_y = size, 'CENTER', 'CENTER'
     curve.space_character = 1.08
-    curve.extrude, curve.bevel_depth, curve.bevel_resolution, curve.resolution_u = 0.012, 0.0025, 0, 3
+    curve.extrude, curve.bevel_depth, curve.bevel_resolution, curve.resolution_u = 0.012 * size / 0.42, bevel, 0, 3
     tmp = bpy.data.objects.new('sign_curve', curve)
     bpy.context.scene.collection.objects.link(tmp)
     mesh = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     bpy.data.objects.remove(tmp)
-    obj = bpy.data.objects.new('sign', mesh)
+    obj = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(obj)
     obj.rotation_euler = (math.pi / 2, 0, 0)
-    obj.location = web((0, 3.72, D.ENTRANCE[2] + H + 0.035))
+    obj.location = web(at)
     bpy.ops.object.select_all(action='DESELECT')
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
@@ -423,7 +427,7 @@ def sign(font_path):
     if not mesh.uv_layers:
         mesh.uv_layers.new(name='UVMap')
     mesh.uv_layers[0].name = 'UVMap'
-    obj['material'], obj['lightmap'], obj['probe'], obj['box'] = 'brass', True, 'entrance', False
+    obj['material'], obj['lightmap'], obj['probe'], obj['box'] = material, True, probe, False
     unwrap_for_light(obj)
 
 
@@ -455,7 +459,7 @@ def build(font_path=None):
     for d in D.DOORS:
         door_lining(wood, d['axis'], d['at'], (d['u0'], d['u1']), D.DOOR_H)
     door_lining(wood, 'x', D.ENTRANCE[3], D.FRONT_DOOR, D.DOOR_H)
-    front_door(wood, brass)
+    front_door()
     for name, skylight in D.SKYLIGHTS.items():
         if name != 'annex':
             skylight_fins(metal, skylight, D.ROOMS[name][4])

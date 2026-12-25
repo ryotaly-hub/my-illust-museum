@@ -1,0 +1,175 @@
+{
+ "view": {
+  "x": 2.4,
+  "z": 18.5,
+  "yaw": 0.09,
+  "pitch": 0.07
+ },
+ "probes": {
+  "yard": {
+   "file": "probe_yard.webp",
+   "scale": 2.40123,
+   "position": [
+    0.0,
+    1.6,
+    9.9
+   ],
+   "box": {
+    "min": [
+     -12.0,
+     0,
+     1.9
+    ],
+    "max": [
+     12.0,
+     40.0,
+     24.0
+    ]
+   }
+  }
+ },
+ "sky": {
+  "azimuth": 75,
+  "low": -3,
+  "high": 68,
+  "file": "sky.webp",
+  "scale": 1.07066
+ },
+ "lightmaps": {
+  "ext_curb": {
+   "file": "light_ext_curb.webp",
+   "scale": 1.6817
+  },
+  "ext_door_l": {
+   "file": "light_ext_door_l.webp",
+   "scale": 1.87294
+  },
+  "ext_door_r": {
+   "file": "light_ext_door_r.webp",
+   "scale": 2.01197
+  },
+  "ext_ground": {
+   "file": "light_ext_ground.webp",
+   "scale": 2.05753
+  },
+  "ext_handle_l": {
+   "file": "light_ext_handle_l.webp",
+   "scale": 1.90464
+  },
+  "ext_handle_r": {
+   "file": "light_ext_handle_r.webp",
+   "scale": 1.91074
+  },
+  "ext_lamps": {
+   "file": "light_ext_lamps.webp",
+   "scale": 0.001
+  },
+  "ext_metal": {
+   "file": "light_ext_metal.webp",
+   "scale": 1.90669
+  },
+  "ext_path": {
+   "file": "light_ext_path.webp",
+   "scale": 1.9692
+  },
+  "ext_sign": {
+   "file": "light_ext_sign.webp",
+   "scale": 2.14354
+  },
+  "ext_walls": {
+   "file": "light_ext_walls.webp",
+   "scale": 1.80749
+  },
+  "ext_water": {
+   "file": "light_ext_water.webp",
+   "scale": 1.73688
+  },
+  "ext_wood": {
+   "file": "light_ext_wood.webp",
+   "scale": 1.93807
+  }
+ },
+ "vertexLight": 0.34558,
+ "surfaces": {
+  "ext_bark": {
+   "probe": "yard",
+   "box": false,
+   "vertex": true
+  },
+  "ext_curb": {
+   "probe": "yard",
+   "box": false,
+   "vertex": false
+  },
+  "ext_door_l": {
+   "probe": "yard",
+   "box": false,
+   "vertex": false
+  },
+  "ext_door_r": {
+   "probe": "yard",
+   "box": false,
+   "vertex": false
+  },
+  "ext_ground": {
+   "probe": "yard",
+   "box": false,
+   "vertex": false
+  },
+  "ext_handle_l": {
+   "probe": "yard",
+   "box": false,
+   "vertex": false
+  },
+  "ext_handle_r": {
+   "probe": "yard",
+   "box": false,
+   "vertex": false
+  },
+  "ext_hedge": {
+   "probe": "yard",
+   "box": false,
+   "vertex": true
+  },
+  "ext_lamps": {
+   "probe": "yard",
+   "box": false,
+   "vertex": false
+  },
+  "ext_leaf": {
+   "probe": "yard",
+   "box": false,
+   "vertex": true
+  },
+  "ext_metal": {
+   "probe": "yard",
+   "box": false,
+   "vertex": false
+  },
+  "ext_path": {
+   "probe": "yard",
+   "box": true,
+   "vertex": false
+  },
+  "ext_sign": {
+   "probe": "yard",
+   "box": false,
+   "vertex": false
+  },
+  "ext_walls": {
+   "probe": "yard",
+   "box": false,
+   "vertex": false
+  },
+  "ext_water": {
+   "probe": "yard",
+   "box": true,
+   "vertex": false
+  },
+  "ext_wood": {
+   "probe": "yard",
+   "box": false,
+   "vertex": false
+  }
+ }
+}

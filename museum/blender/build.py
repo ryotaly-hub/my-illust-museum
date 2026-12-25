@@ -2,7 +2,7 @@
 
 使い方（リポジトリの一番上で）:
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 \
-    -P museum/blender/build.py -- --out museum/public/models --quality final [--only layout|building|frame]
+    -P museum/blender/build.py -- --out museum/public/models --quality final [--only layout|building|frame|exterior]
 
 --bake 名前,名前  … その物だけ焼き直す（ほかは前回の結果を使う。空文字なら全部使い回す）
 --reference フォルダ … 見本画像も描く
@@ -21,13 +21,15 @@ sys.dont_write_bytecode = True
 import bake  # noqa: E402
 import building  # noqa: E402
 import dims  # noqa: E402
+import exterior  # noqa: E402
 import frame  # noqa: E402
+import images  # noqa: E402
 import materials  # noqa: E402
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--out', required=True)
 parser.add_argument('--quality', choices=['draft', 'final'], default='draft')
-parser.add_argument('--only', choices=['layout', 'building', 'frame'])
+parser.add_argument('--only', choices=['layout', 'building', 'frame', 'exterior'])
 parser.add_argument('--bake')
 parser.add_argument('--reference')
 args = parser.parse_args(sys.argv[sys.argv.index('--') + 1:])
@@ -44,26 +46,52 @@ if args.only == 'layout':
     dims.write_layout(out / 'layout.json', **{k: old[k] for k in ('fov', 'exposure', 'probes', 'lightmaps', 'vertexLight', 'surfaces') if k in old})
     sys.exit()
 
+only = None if args.bake is None else set(filter(None, args.bake.split(',')))
+FONT = materials.TEX / 'CormorantGaramond.ttf'
+
+
+def write_scene(name, extra):
+    """光を焼き付けて GLB に書き出す。extra に、ブラウザへ渡す情報を足して返す"""
+    bake.setup(final)
+    extra['lightmaps'] = bake.lightmaps(out, final, only)
+    extra['vertexLight'] = bake.tree_light()
+    things = [o for o in bpy.data.objects if o.get('material')]
+    extra['surfaces'] = {o.name: {'probe': o['probe'], 'box': bool(o['box']), 'vertex': bool(o.get('vertex_light'))} for o in things}
+    bake.export([o for o in things if not o.get('vertex_light')], out / f'{name}.glb')
+    bake.export([o for o in things if o.get('vertex_light')], out / f'{name}_trees.glb', trees=True)
+    return extra
+
+
 mats = materials.make_all()
 
-if args.only != 'building':
+if args.only in (None, 'frame'):
     parts = frame.build(mats)
     bake.export(parts, out / 'frame.glb')
     for obj in parts:
         bpy.data.objects.remove(obj)
 
-if args.only != 'frame':
-    building.build(materials.TEX / 'CormorantGaramond.ttf')
+if args.only in (None, 'building'):
+    building.build(FONT)
     materials.assign(mats)
     bake.setup(final)
     bake.lights()
     if args.reference:
         bake.references(Path(args.reference).resolve(), final)
-    only = None if args.bake is None else set(filter(None, args.bake.split(',')))
     extra = {'fov': bake.FOV, 'exposure': 2 ** bake.EXPOSURE, 'probes': bake.probes(out, final)}
+    dims.write_layout(out / 'layout.json', **write_scene('building', extra))
+
+if args.only in (None, 'exterior'):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    mats = materials.make_all()
+    exterior.build(FONT)
+    materials.assign(mats)
     bake.setup(final)
-    extra['lightmaps'] = bake.lightmaps(out, final, only)
-    extra['vertexLight'] = bake.tree_light()
-    extra['surfaces'] = {o.name: {'probe': o['probe'], 'box': bool(o['box'])} for o in bpy.data.objects if o.get('material')}
-    bake.export([o for o in bpy.data.objects if o.get('material')], out / 'building.glb')
-    dims.write_layout(out / 'layout.json', **extra)
+    sky, turn = bake.outside_lights()
+    if args.reference:
+        bake.references(Path(args.reference).resolve(), final, dims.outside_views())
+    x0, x1, near = dims.YARD
+    extra = {'view': dims.OPENING_VIEW, 'probes': bake.probes(out, final, {'yard': (x0, x1, dims.MASS[2], near, 40.0)})}
+    window = {'azimuth': 75, 'low': -3, 'high': 68}
+    extra['sky'] = {**window, 'file': 'sky.webp', 'scale': round(bake.SKY * images.encode_hdr(
+        exterior.sky_window(sky, turn, **window), out / 'sky.webp', 86, 99.5), 5)}
+    (out / 'exterior.json').write_text(json.dumps(write_scene('exterior', extra), ensure_ascii=False, indent=1) + '\n', encoding='utf8')

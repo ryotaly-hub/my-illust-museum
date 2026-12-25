@@ -11,7 +11,7 @@ TEX = HERE / 'textures'
 WORK = TEX / 'work'
 
 # 質感用 UV は 1m = 1 目盛り。画像 1 枚が何 m 分かで割る
-METERS = {'travertine_wall': 2.4, 'travertine_floor': 2.4, 'oak': 1.2, 'oak_floor': 1.2}
+METERS = {'travertine_wall': 2.4, 'travertine_floor': 2.4, 'oak': 1.2, 'oak_floor': 1.2, 'gravel': 1.6}
 
 # 数値だけの質感: 色（リニア）, 金属, 粗さ
 FLAT = {
@@ -22,6 +22,7 @@ FLAT = {
     'water': ((0.012, 0.045, 0.05), 0, 0.02),
     'bark': ((0.20, 0.16, 0.12), 0, 0.9),
     'leaf': ((0.16, 0.20, 0.09), 0, 0.6),
+    'hedge': ((0.022, 0.034, 0.012), 0, 0.9),
     'velvet': ((0.20, 0.008, 0.015), 0, 0.85),
 }
 
@@ -109,6 +110,12 @@ def make_all():
     mats['oak'] = textured('oak', oak_color, oak_orm, oak_normal, 0.5)
     mats['oak_floor'] = mats['oak']
 
+    gravel = images.to_linear(images.load(TEX / 'gravel_diff.jpg', 512))
+    gravel = (gravel / gravel.mean(axis=(0, 1))) ** 0.8 * np.array([0.60, 0.565, 0.50])
+    gravel_color = images.save_webp(images.to_srgb(np.clip(gravel, 0, 1)), WORK / 'gravel_color.webp', 80)
+    gravel_normal = images.save_webp(images.load(TEX / 'gravel_nor_gl.jpg', 512), WORK / 'gravel_normal.webp', 80)
+    mats['gravel'] = textured('gravel', gravel_color, None, gravel_normal, 1.0)
+
     for name, (rgb, metallic, rough) in FLAT.items():
         mat, nodes, links, bsdf = principled(name)
         bsdf.inputs['Base Color'].default_value = (*rgb, 1)
@@ -122,6 +129,12 @@ def make_all():
     links.new(attr.outputs[0], bsdf.inputs['Base Color'])
     bsdf.inputs['Roughness'].default_value = 0.28
     mats['pen'] = mat
+
+    mat, nodes, links, bsdf = principled('lamp')   # 外の入口の天井に埋めた照明
+    bsdf.inputs['Base Color'].default_value = (0, 0, 0, 1)
+    bsdf.inputs['Emission Color'].default_value = (1, 0.80, 0.56, 1)
+    bsdf.inputs['Emission Strength'].default_value = 9
+    mats['lamp'] = mat
 
     mat, nodes, links, bsdf = principled('glass')
     bsdf.inputs['Base Color'].default_value = (0.9, 0.96, 0.95, 1)

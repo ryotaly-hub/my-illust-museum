@@ -63,6 +63,16 @@ def _door_turned(id, a, b, k, z, x0, x1):
 
 
 FRONT_DOOR = (-1.0, 1.0)      # 正面の扉（x の範囲、z = 0。閉じている）
+
+# 外観と前庭。オープニングだけで使う（入館したら捨てる）
+MASS = (-5.0, 5.0, 1.9, 6.6)          # 正面に張り出した石の塊: x0, x1, 前の面の z, 高さ
+PORTAL = (-2.3, 2.3, 3.9)             # そこに開けた、木を張った入口: x0, x1, 高さ
+YARD = (-12.0, 12.0, 24.0)            # 前庭: x0, x1, 手前の z
+WING_H, GARDEN_H = 4.4, 2.6           # 左右の壁と、前庭を囲む塀の高さ
+PATH = 1.8                            # 石の通路の幅の半分
+BASIN = (2.7, 5.3, 4.8, 15.6)         # 左右対称の水盤: x0, x1, z0, z1（左は x の符号が逆）
+SUN_OUT = (0.6, -0.85, -0.66)         # 外の日差しの進む向き。館内の日差しは建物の裏から差すので、別にする
+OPENING_VIEW = {'x': 2.4, 'z': 18.5, 'yaw': 0.09, 'pitch': 0.07}   # 最初に立つ所
 DOORS = [
     _door('hall', 'entrance', 'room1', 'x', -6.0, -1.0, 1.0),
     _door('michan', 'entrance', 'michan', 'z', -4.0, -4.0, -2.0),
@@ -179,6 +189,11 @@ def colliders():
 
 def _box(r):
     return {'min': [r[0], 0, r[2]], 'max': [r[1], r[4], r[3]]}
+
+
+def outside_views():
+    """見本画像を描く地点（オープニングの始め・途中・扉の前）"""
+    return {'outside': OPENING_VIEW, 'outside-mid': dict(x=0.6, z=10.5, yaw=0.03, pitch=0.05), 'outside-door': dict(x=0, z=5.0, yaw=0, pitch=0.03)}
 
 
 def layout():

@@ -8,7 +8,9 @@ const normal = await serve();
 const broken = await serve('models/');
 const noLibrary = await serve('vendor/');
 const noPicture = await serve('sample/2');
-after(() => { for (const s of [normal, broken, noLibrary, noPicture]) s.close(); });
+const noOutside = await serve('models/exterior');
+const home = `${normal.url}?view=entrance`; // オープニングを出さずに、玄関から始める
+after(() => { for (const s of [normal, broken, noLibrary, noPicture, noOutside]) s.close(); });
 
 const message = 'document.getElementById("message").textContent';
 const retryShown = 'getComputedStyle(document.getElementById("retry")).display !== "none"';
@@ -23,10 +25,10 @@ async function withChrome(args, fn) {
 }
 
 // 館内が大きく、全部を一度に開くと描画の順番待ちで止まるので、6 件ずつ動かす
-test('ブラウザでの確認', { concurrency: 6, timeout: 180000 }, async (t) => {
+test('ブラウザでの確認', { concurrency: 6, timeout: 240000 }, async (t) => {
   await Promise.all([
     t.test('館内を読み込める。エラーは出ない', () => withChrome([], async (c) => {
-      assert.equal(await c.open(normal.url), 'ready');
+      assert.equal(await c.open(home), 'ready');
       assert.deepEqual(c.errors, []);
     })),
     t.test('建物を読めなければ、文面とやり直しのボタンを出す', () => withChrome([], async (c) => {
@@ -35,11 +37,11 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 180000 }, async (t) 
       assert.equal(await c.evaluate(retryShown), true);
     })),
     t.test('3D が使えなければ、理由を文章で出す', () => withChrome(['--disable-3d-apis'], async (c) => {
-      assert.equal(await c.open(normal.url), 'unsupported');
+      assert.equal(await c.open(home), 'unsupported');
       assert.match(await c.evaluate(message), /お使いのブラウザでは3Dを表示できません/);
     })),
     t.test('表示が途中で失われたら、やり直しのボタンを出す', () => withChrome([], async (c) => {
-      assert.equal(await c.open(normal.url), 'ready');
+      assert.equal(await c.open(home), 'ready');
       await c.evaluate('document.getElementById("view").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()');
       await sleep(300);
       assert.equal(await c.evaluate('document.documentElement.dataset.state'), 'error');
@@ -54,7 +56,7 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 180000 }, async (t) 
           return gl;
         };
       }` });
-      assert.equal(await c.open(normal.url), 'error');
+      assert.equal(await c.open(home), 'error');
       await sleep(4000);
       assert.equal(await c.evaluate('document.documentElement.dataset.state'), 'error');
       assert.equal(await c.evaluate(retryShown), true);
@@ -68,14 +70,14 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 180000 }, async (t) 
     })),
     t.test('古いブラウザなら、理由を文章で出す', () => withChrome([], async (c) => {
       await c.send('Page.addScriptToEvaluateOnNewDocument', { source: 'HTMLScriptElement.supports = () => false;' });
-      assert.equal(await c.open(normal.url), 'unsupported');
+      assert.equal(await c.open(home), 'unsupported');
       assert.match(await c.evaluate(message), /お使いのブラウザでは3Dを表示できません/);
     })),
     t.test('絵が1枚読めなくても、入館できる', () => withChrome([], async (c) => {
-      assert.equal(await c.open(noPicture.url), 'ready');
+      assert.equal(await c.open(`${noPicture.url}?view=entrance`), 'ready');
     })),
     t.test('スティックを長押ししても、文字の選択が始まらない', () => withChrome([], async (c) => {
-      await c.open(normal.url, { width: 390, height: 844, mobile: true });
+      await c.open(home, { width: 390, height: 844, mobile: true });
       assert.deepEqual(await c.evaluate(`['.stick', '.stick span', '.hint'].map((s) => getComputedStyle(document.querySelector(s)).userSelect)`), ['none', 'none', 'none']);
     })),
     t.test('絵を押すと正面まで歩いて解説が出る。もう一度押すと絵が大きくなり、前後の絵へ移れる', () => withChrome([], async (c) => {
@@ -166,12 +168,12 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 180000 }, async (t) 
       assert.deepEqual(c.errors, []);
     })),
     ...[0, 7, 100].map((n) => t.test(`絵が ${n} 点でも入館できる。エラーは出ない`, () => withChrome([], async (c) => {
-      assert.equal(await c.open(`${normal.url}?works=${n}`), 'ready');
+      assert.equal(await c.open(`${home}&works=${n}`), 'ready');
       await sleep(1500);
       assert.deepEqual(c.errors, []);
     }))),
     t.test('W キーで第1展示室へ歩き、押したまま画面を離れると止まる', () => withChrome([], async (c) => {
-      assert.equal(await c.open(`${normal.url}?perf`), 'ready');
+      assert.equal(await c.open(`${home}&perf`), 'ready');
       await c.send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'KeyW', key: 'w' });
       const inside = await until(async () => (await at(c)).z < -6.5, 12000);
       assert.ok(inside, '第1展示室に着かない');
@@ -223,7 +225,7 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 180000 }, async (t) 
       assert.deepEqual(await at(c), a);
     })),
     t.test('スマホでは、スティックで歩きながら別の指で見回せる。スティックと案内が重ならない', () => withChrome([], async (c) => {
-      assert.equal(await c.open(`${normal.url}?perf`, { width: 390, height: 844, mobile: true, scale: 2 }), 'ready');
+      assert.equal(await c.open(`${home}&perf`, { width: 390, height: 844, mobile: true, scale: 2 }), 'ready');
       const box = (sel) => c.evaluate(`(({left,top,width,height}) => ({left,top,width,height}))(document.querySelector('${sel}').getBoundingClientRect())`);
       const s = await box('#stick');
       const hint = await box('.hint');
@@ -247,6 +249,84 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 180000 }, async (t) 
       await sleep(1200);
       assert.deepEqual(await at(c), a);
     })),
+    t.test('外観から始まり、読み込みの途中で「入館する」を押しても、扉を通って玄関に着く。同じタブで開き直すと玄関から始まる', () => withChrome([], async (c) => {
+      const url = `${normal.url}?perf`;
+      assert.equal(await c.open(url), 'outside');
+      const seen = () => c.evaluate(`['.outside h1', '#enter', '#stick', '#map-open', '#skip'].map((s) => getComputedStyle(document.querySelector(s)).visibility).join()`);
+      assert.ok(await until(async () => await seen() === 'visible,visible,hidden,hidden,hidden', 2000), await seen());
+      await c.evaluate('document.getElementById("enter").click()');
+      assert.match(await c.evaluate('document.getElementById("enter").textContent'), /準備しています/);
+      assert.ok(await until(async () => await state(c) === 'entering', 30000), '歩き出さない');
+      const from = Date.now();
+      assert.ok(await until(async () => await state(c) === 'ready', 30000), '玄関に着かない');
+      const seconds = (Date.now() - from) / 1000;
+      assert.ok(seconds > 5 && seconds < 15, `${seconds} 秒`);
+      assert.ok(await until(async () => (await at(c)).z === -1, 3000));
+      const drawn = () => c.evaluate(`/三角形 ([\\d,]+)/.exec(document.getElementById('perf').textContent)?.[1]`);
+      const count = await drawn();
+      assert.deepEqual(c.errors, []);
+
+      assert.equal(await c.open(url), 'ready');
+      assert.ok(await until(drawn, 3000));
+      assert.equal(await drawn(), count, '入館したあとも外観を描いている');
+    })),
+    t.test('歩いている途中でスキップすると、すぐ玄関に着く。館内図から外へ出ると、また外観から始まる', () => withChrome([], async (c) => {
+      assert.equal(await c.open(`${normal.url}?perf`, { width: 390, height: 844, mobile: true }), 'outside');
+      await c.evaluate('document.getElementById("enter").click()');
+      assert.ok(await until(async () => await state(c) === 'entering', 30000));
+      await sleep(1500);
+      await c.evaluate('document.getElementById("skip").click()');
+      assert.ok(await until(async () => await state(c) === 'ready', 1500), 'スキップできない');
+      assert.ok(await until(async () => (await at(c)).z === -1, 3000));
+      await c.evaluate('document.getElementById("map-open").click()');
+      await c.evaluate('document.getElementById("leave").click()');
+      assert.ok(await until(async () => await state(c) === 'outside', 15000), '外観に戻らない');
+      assert.deepEqual(c.errors, []);
+    })),
+    t.test('外観だけ読めなければ、玄関から始める', () => withChrome([], async (c) => {
+      assert.equal(await c.open(noOutside.url), 'ready');
+    })),
+    t.test('動きを減らす設定では、歩く場面を出さずに玄関へ入る', () => withChrome([], async (c) => {
+      await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      assert.equal(await c.open(normal.url), 'outside');
+      await c.evaluate(`window.states = []; new MutationObserver(() => states.push(document.documentElement.dataset.state)).observe(document.documentElement, { attributeFilter: ['data-state'] }); document.getElementById('enter').click()`);
+      assert.ok(await until(async () => await state(c) === 'ready', 30000));
+      assert.deepEqual(await c.evaluate('states'), ['ready']);
+    })),
+    t.test('館内図で、今いる部屋がわかり、選んだ部屋へ移れる。自動の歩きは残らない', () => withChrome([], async (c) => {
+      await c.open(`${home}&perf`, { width: 1000, height: 563 });
+      await click(c, 500, 420); // 床を押して歩き出す
+      await sleep(400);
+      const box = await c.evaluate('document.getElementById("map-open").getBoundingClientRect().toJSON()');
+      await click(c, box.left + 10, box.top + 10);
+      assert.equal(await c.evaluate('document.getElementById("map").open'), true);
+      assert.equal(await c.evaluate(`document.querySelector('.map-room[aria-current="location"]').textContent`), '玄関');
+      const room = await c.evaluate(`[...document.querySelectorAll('.map-room')].find((b) => b.textContent === '第3展示室').getBoundingClientRect().toJSON()`);
+      await click(c, room.left + room.width / 2, room.top + room.height / 2);
+      assert.ok(await until(async () => (await at(c)).z < -22, 4000), '第3展示室へ移らない');
+      const a = await at(c);
+      await sleep(1200);
+      assert.deepEqual(await at(c), a);
+      await key(c, 'KeyW', 'w', 700);
+      assert.ok(await until(async () => (await at(c)).x !== a.x, 2000), '移ったあと歩けない');
+      assert.deepEqual(c.errors, []);
+    })),
+    t.test('館内図は、スマホでも画面に収まる。閉じた部屋は押せず、増築が多くても横に動かして見られる', () => withChrome([], async (c) => {
+      for (const [n, width, height] of [[7, 390, 844], [100, 390, 844], [100, 844, 390]]) {
+        await c.open(`${home}&works=${n}`, { width, height, mobile: true });
+        await c.evaluate('document.getElementById("map-open").click()');
+        const r = await c.evaluate(`(() => {
+          const rect = (s) => document.querySelector(s).getBoundingClientRect().toJSON();
+          const s = document.querySelector('.map-scroll');
+          const rooms = [...document.querySelectorAll('.map-room')];
+          return { map: rect('#map'), close: rect('#map-close'), scroll: [s.scrollWidth, s.clientWidth], closed: rooms.filter((b) => b.disabled).map((b) => b.textContent), cut: rooms.filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent) };
+        })()`);
+        assert.ok(r.map.left >= 0 && r.map.right <= width && r.map.top >= 0 && r.map.bottom <= height && r.close.bottom <= height, JSON.stringify(r));
+        assert.deepEqual(r.cut, []);
+        assert.deepEqual(r.closed, n === 7 ? ['第3展示室制作中', '第4展示室制作中', '小展示室制作中'] : []);
+        if (n === 100) assert.ok(r.scroll[0] > r.scroll[1]);
+      }
+    })),
   ]);
 });
 
@@ -255,6 +335,8 @@ async function at(c) {
   const m = /位置 (-?[\d.]+), (-?[\d.]+)（向き (-?[\d.]+)）/.exec(await c.evaluate('document.getElementById("perf").textContent'));
   return m ? { x: Number(m[1]), z: Number(m[2]), yaw: Number(m[3]) } : { x: NaN, z: NaN, yaw: NaN };
 }
+
+const state = (c) => c.evaluate('document.documentElement.dataset.state');
 
 async function until(ok, ms) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) if (await ok()) return true;

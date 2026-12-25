@@ -16,7 +16,9 @@ function glb(name) {
 }
 const triangles = (g, node) => g.meshes[node.mesh].primitives
   .reduce((n, p) => n + g.accessors[p.indices ?? p.attributes.POSITION].count / 3, 0);
-const NO_LIGHTMAP = new Set(['glass', 'olive_bark', 'olive_leaf']);
+const outside = JSON.parse(readFileSync(new URL('exterior.json', MODELS)));
+const NO_LIGHTMAP = new Set(['glass']);
+const all = (g) => g.nodes.filter((n) => n.mesh !== undefined).reduce((n, x) => n + triangles(g, x), 0);
 
 test('100点飾っても、どの部屋でも三角形は 300,000 以下（いる部屋だけ細かい額）', () => {
   const building = glb('building.glb');
@@ -24,31 +26,37 @@ test('100点飾っても、どの部屋でも三角形は 300,000 以下（い�
   const part = (name) => triangles(frame, frame.nodes.find((n) => n.name === name));
   const plan = planRooms(layout, 100);
   const shell = building.nodes.filter((n) => n.mesh !== undefined)
-    .reduce((n, x) => n + triangles(building, x) * (x.name.startsWith('annex_') ? plan.annexes : 1), 0);
+    .reduce((n, x) => n + triangles(building, x) * (x.name.startsWith('annex_') ? plan.annexes : 1), all(glb('building_trees.glb')));
   const cost = (s, far) => {
     const a = fitArtwork(4, 3, s.maxW, s.maxH);
     return 4 * part(`corner${far}`) + frameParts(a.w, a.h).edges.reduce((n, e) => n + e.count, 0) * part(`edge${far}`)
       + part('lamp') + part('lamp_glow') + 8;
   };
-  for (const room of Object.keys(plan.boxes)) {
+  const total = (room) => {
     const steps = roomSteps(plan, room);
-    const total = plan.slots.slice(0, 100).filter((s) => steps.get(s.room) <= VISIBLE_STEPS).reduce((n, s) => n + cost(s, s.room === room ? '' : '_far'), shell);
-    assert.ok(total <= 300000, `${room}: ${total}`);
-  }
+    return plan.slots.slice(0, 100).filter((s) => steps.get(s.room) <= VISIBLE_STEPS).reduce((n, s) => n + cost(s, s.room === room ? '' : '_far'), shell);
+  };
+  for (const room of Object.keys(plan.boxes)) assert.ok(total(room) <= 300000, `${room}: ${total(room)}`);
+  // オープニングでは、外観と玄関を同時に描く
+  const opening = total('entrance') + all(glb('exterior.glb')) + all(glb('exterior_trees.glb'));
+  assert.ok(opening <= 300000, `オープニング: ${opening}`);
 });
 
 test('建物のメッシュには焼き付け用の UV と光の画像がある', () => {
-  const g = glb('building.glb');
-  const nodes = g.nodes.filter((n) => n.mesh !== undefined && !NO_LIGHTMAP.has(n.name));
-  assert.ok(nodes.length >= 12);
-  for (const n of nodes) {
-    assert.ok(g.meshes[n.mesh].primitives.every((p) => 'TEXCOORD_1' in p.attributes), n.name);
-    assert.ok(layout.lightmaps[n.name]?.scale > 0, `${n.name} の光の画像がない`);
+  for (const [name, data] of [['building', layout], ['exterior', outside]]) {
+    const g = glb(`${name}.glb`);
+    const nodes = g.nodes.filter((n) => n.mesh !== undefined && !NO_LIGHTMAP.has(n.name));
+    assert.ok(nodes.length >= 12);
+    for (const n of nodes) {
+      assert.ok(g.meshes[n.mesh].primitives.every((p) => 'TEXCOORD_1' in p.attributes), n.name);
+      assert.ok(data.lightmaps[n.name]?.scale > 0, `${n.name} の光の画像がない`);
+    }
+    for (const n of glb(`${name}_trees.glb`).nodes) assert.equal(data.surfaces[n.name]?.vertex, true, n.name);
   }
 });
 
 test('layout が指すファイルがすべてある', () => {
-  const files = [...Object.values(layout.lightmaps), ...Object.values(layout.probes)].map((x) => x.file);
+  const files = [layout, outside].flatMap((d) => [...Object.values(d.lightmaps), ...Object.values(d.probes)]).map((x) => x.file).concat(outside.sky.file);
   assert.ok(files.length >= 14);
   for (const f of files) assert.ok(existsSync(new URL(f, MODELS)), f);
 });

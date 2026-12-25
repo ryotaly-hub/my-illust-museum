@@ -1062,7 +1062,7 @@
   },
   "brass": {
    "file": "light_brass.webp",
-   "scale": 1.86752
+   "scale": 1.97974
   },
   "court_floor": {
    "file": "light_court_floor.webp",
@@ -1091,6 +1091,14 @@
   "entrance_walls": {
    "file": "light_entrance_walls.webp",
    "scale": 3.70671
+  },
+  "front_door": {
+   "file": "light_front_door.webp",
+   "scale": 2.13855
+  },
+  "front_handle": {
+   "file": "light_front_handle.webp",
+   "scale": 0.65367
   },
   "leather": {
    "file": "light_leather.webp",
@@ -1186,13 +1194,13 @@
   },
   "wood": {
    "file": "light_wood.webp",
-   "scale": 3.38058
+   "scale": 3.47274
   }
  },
  "probes": {
   "entrance": {
    "file": "probe_entrance.webp",
-   "scale": 2.54066,
+   "scale": 2.54009,
    "position": [
     0.0,
     1.6,
@@ -1213,7 +1221,7 @@
   },
   "room1": {
    "file": "probe_room1.webp",
-   "scale": 2.36669,
+   "scale": 2.36651,
    "position": [
     -4.0,
     1.6,
@@ -1234,7 +1242,7 @@
   },
   "room2": {
    "file": "probe_room2.webp",
-   "scale": 2.49531,
+   "scale": 2.49529,
    "position": [
     -8.5,
     1.6,
@@ -1255,7 +1263,7 @@
   },
   "room3": {
    "file": "probe_room3.webp",
-   "scale": 2.18904,
+   "scale": 2.18903,
    "position": [
     3.0,
     1.6,
@@ -1297,7 +1305,7 @@
   },
   "court": {
    "file": "probe_court.webp",
-   "scale": 3.18754,
+   "scale": 3.18756,
    "position": [
     -0.5,
     1.6,
@@ -1318,7 +1326,7 @@
   },
   "small": {
    "file": "probe_small.webp",
-   "scale": 2.14415,
+   "scale": 2.14395,
    "position": [
     7.5,
     1.6,
@@ -1339,7 +1347,7 @@
   },
   "michan": {
    "file": "probe_michan.webp",
-   "scale": 1.72936,
+   "scale": 1.72954,
    "position": [
     -7.0,
     1.6,
@@ -1383,167 +1391,218 @@
  "surfaces": {
   "annex_ceiling": {
    "probe": "annex",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "annex_floor": {
    "probe": "annex",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "annex_metal": {
    "probe": "annex",
-   "box": false
+   "box": false,
+   "vertex": false
   },
   "annex_plug": {
    "probe": "annex",
-   "box": false
+   "box": false,
+   "vertex": false
   },
   "annex_walls": {
    "probe": "annex",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "annex_wood": {
    "probe": "annex",
-   "box": false
+   "box": false,
+   "vertex": false
   },
   "brass": {
    "probe": "room1",
-   "box": false
+   "box": false,
+   "vertex": false
   },
   "court_floor": {
    "probe": "court",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "court_planter": {
    "probe": "court",
-   "box": false
+   "box": false,
+   "vertex": false
   },
   "court_walls": {
    "probe": "court",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "court_water": {
    "probe": "court",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "entrance_ceiling": {
    "probe": "entrance",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "entrance_floor": {
    "probe": "entrance",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "entrance_walls": {
    "probe": "entrance",
-   "box": true
+   "box": true,
+   "vertex": false
+  },
+  "front_door": {
+   "probe": "entrance",
+   "box": false,
+   "vertex": false
+  },
+  "front_handle": {
+   "probe": "entrance",
+   "box": false,
+   "vertex": false
   },
   "glass": {
    "probe": "room1",
-   "box": false
+   "box": false,
+   "vertex": false
   },
   "leather": {
    "probe": "room1",
-   "box": false
+   "box": false,
+   "vertex": false
   },
   "metal": {
    "probe": "room1",
-   "box": false
+   "box": false,
+   "vertex": false
   },
   "michan_ceiling": {
    "probe": "michan",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "michan_floor": {
    "probe": "michan",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "michan_walls": {
    "probe": "michan",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "olive_bark": {
    "probe": "court",
-   "box": false
+   "box": false,
+   "vertex": true
   },
   "olive_leaf": {
    "probe": "court",
-   "box": false
+   "box": false,
+   "vertex": true
   },
   "pens": {
    "probe": "michan",
-   "box": false
+   "box": false,
+   "vertex": false
   },
   "reveal": {
    "probe": "room1",
-   "box": false
+   "box": false,
+   "vertex": false
   },
   "room1_ceiling": {
    "probe": "room1",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "room1_floor": {
    "probe": "room1",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "room1_walls": {
    "probe": "room1",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "room2_ceiling": {
    "probe": "room2",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "room2_floor": {
    "probe": "room2",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "room2_walls": {
    "probe": "room2",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "room3_ceiling": {
    "probe": "room3",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "room3_floor": {
    "probe": "room3",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "room3_walls": {
    "probe": "room3",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "room4_ceiling": {
    "probe": "room4",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "room4_floor": {
    "probe": "room4",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "room4_walls": {
    "probe": "room4",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "sign": {
    "probe": "entrance",
-   "box": false
+   "box": false,
+   "vertex": false
   },
   "small_ceiling": {
    "probe": "small",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "small_floor": {
    "probe": "small",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "small_walls": {
    "probe": "small",
-   "box": true
+   "box": true,
+   "vertex": false
   },
   "wood": {
    "probe": "entrance",
-   "box": false
+   "box": false,
+   "vertex": false
   }
  },
  "fov": 60,

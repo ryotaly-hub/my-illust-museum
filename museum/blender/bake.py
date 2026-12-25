@@ -14,15 +14,17 @@ import materials
 FOV = 60          # 縦の画角（ブラウザと同じ）
 EXPOSURE = 0.35   # 明るさの調整（段）。ブラウザには 2^EXPOSURE を渡す
 
-METAL = {'brass', 'metal', 'sign', 'annex_metal'}
-SMALL = METAL | {'court_water', 'leather', 'pens', 'reveal', 'annex_wood', 'annex_plug', 'court_planter'}
+METAL = {'brass', 'metal', 'sign', 'annex_metal', 'front_handle', 'ext_metal', 'ext_sign', 'ext_handle_l', 'ext_handle_r'}
+SMALL = METAL | {'court_water', 'leather', 'pens', 'reveal', 'annex_wood', 'annex_plug', 'court_planter', 'ext_lamps'}
+LARGE = {'ext_walls', 'ext_ground', 'ext_path', 'ext_wood'}   # 外観は入館したら捨てるので、大きくしてよい
 WARM = (1.0, 0.76, 0.50)
+SKY = 1.0        # 外の空の明るさ
 SOFT = (1.0, 0.90, 0.78)   # 木の床の照り返しで部屋ごと橙になるみっちゃんの間は、白めの光にする
 
 
 def light_size(name, final):
     # 部屋が多いので、iPhone のメモリに収まるよう壁と床で 1024 にする
-    size = 256 if name in SMALL else 1024 if name == 'wood' or name.endswith(('_walls', '_floor')) else 512
+    size = 2048 if name in LARGE else 256 if name in SMALL else 1024 if name == 'wood' or name.endswith(('_walls', '_floor')) else 512
     return size if final else max(128, size // 4)
 
 
@@ -98,6 +100,47 @@ def lights():
          spot_size=math.radians(40), spot_blend=1.0, shadow_soft_size=0.05)
 
 
+def outside_lights():
+    """外観の光。空の写真から太陽を取り除き、代わりに向きを決めた日差しを置く。空を回した角度を返す"""
+    sky = bpy.data.images.load(str(materials.TEX / 'sky.hdr'))
+    px = images.pixels_of(sky)
+    bpy.data.images.remove(sky)
+    y, x = np.unravel_index(px.sum(axis=2).argmax(), px.shape[:2])
+    from_photo = -((x + 0.5) / px.shape[1] - 0.5) * 2 * math.pi
+    sx, sy, sz = D.SUN_OUT
+    turn = from_photo - math.atan2(sz, -sx)   # 日差しの来るほうへ、写真の太陽を合わせる（Blender の座標）
+    px = np.minimum(px, 6)
+    h, w = px.shape[:2]
+    clean = bpy.data.images.new('sky', w, h, alpha=False, float_buffer=True)
+    rgba = np.ones((h, w, 4), np.float32)
+    rgba[:, :, :3] = px
+    clean.pixels.foreach_set(rgba[::-1].ravel())
+    clean.pack()
+
+    world = bpy.data.worlds.new('outside')
+    bpy.context.scene.world = world
+    world.use_nodes = True
+    nodes, links = world.node_tree.nodes, world.node_tree.links
+    background = next(n for n in nodes if n.type == 'BACKGROUND')
+    coord, mapping, env = nodes.new('ShaderNodeTexCoord'), nodes.new('ShaderNodeMapping'), nodes.new('ShaderNodeTexEnvironment')
+    env.image = clean
+    mapping.inputs['Rotation'].default_value = (0, 0, turn)
+    links.new(coord.outputs['Generated'], mapping.inputs[0])
+    links.new(mapping.outputs[0], env.inputs[0])
+    links.new(env.outputs[0], background.inputs[0])
+    background.inputs[1].default_value = SKY
+    lamp('sun', 'SUN', (0, 20, 0), 4.6, (1.0, 0.92, 0.80), aim=D.SUN_OUT, angle=math.radians(0.6))
+    for x in (-1.4, 0, 1.4):
+        lamp('porch', 'SPOT', (x, D.PORTAL[2] - 0.05, 1.05), 90, WARM, aim=(0, -1, -0.12), spot_size=math.radians(95),
+             spot_blend=1, shadow_soft_size=0.05)
+    return px, turn
+
+
+def _glass(hidden):
+    if 'glass' in bpy.data.objects:   # 外観にはガラスがない
+        bpy.data.objects['glass'].hide_render = hidden
+
+
 def _denoise(px):
     """OpenImageDenoise をコンポジターで通す"""
     h, w = px.shape[:2]
@@ -149,7 +192,7 @@ def lightmaps(out, final, only=None):
         n.inputs[0].default_value = 0     # 細かい凹凸はブラウザ側で付けるので、焼き付けには入れない
     white, _, _, bsdf = materials.principled('bake_white')
     bsdf.inputs['Base Color'].default_value = (0.7, 0.7, 0.7, 1)
-    bpy.data.objects['glass'].hide_render = True
+    _glass(hidden=True)
     bake = bpy.context.scene.render.bake
     bake.use_pass_direct = bake.use_pass_indirect = True
     bake.use_pass_color = False
@@ -224,7 +267,7 @@ def _camera():
     return scene.camera
 
 
-def probes(out, final):
+def probes(out, final, rooms=None):
     """部屋の中央から見た全周の画像。床や額への映り込みに使う"""
     scene, cam = bpy.context.scene, _camera()
     cam.data.type = 'PANO'
@@ -235,12 +278,14 @@ def probes(out, final):
     scene.render.image_settings.file_format = 'OPEN_EXR'
     scene.cycles.samples = 256 if final else 64
     result = {}
-    for name, room in D.ROOMS.items():
+    for name, room in (rooms or D.ROOMS).items():
         width = 1024 if final and name not in ('small', 'michan', 'annex') else 512
         scene.render.resolution_x, scene.render.resolution_y = width, width // 2
         position = [(room[0] + room[1]) / 2, D.EYE, (room[2] + room[3]) / 2]
         if name == 'court':   # 上が空なので箱の天井を高くし、木の外側から描く
             room, position = (*room[:4], 40.0), [position[0], D.EYE, D.POOL[3] + 1.0]
+        if name == 'yard':   # 水面に、入口の壁が映る位置
+            position[2] = D.MASS[2] + 8
         cam.location = building.web(position)
         path = materials.WORK / f'probe_{name}.exr'
         scene.render.filepath = str(path)
@@ -254,7 +299,7 @@ def probes(out, final):
     return result
 
 
-def references(folder, final):
+def references(folder, final, views=None):
     folder.mkdir(parents=True, exist_ok=True)
     scene, cam = bpy.context.scene, _camera()
     cam.data.type = 'PERSP'
@@ -262,22 +307,24 @@ def references(folder, final):
     cam.data.sensor_height = 24
     cam.data.lens_unit = 'MILLIMETERS'
     cam.data.lens = 12 / math.tan(math.radians(FOV / 2))
-    bpy.data.objects['glass'].hide_render = False
+    _glass(hidden=False)
     scene.render.resolution_x, scene.render.resolution_y = (1600, 900) if final else (960, 540)
     scene.render.image_settings.file_format = 'PNG'
     scene.cycles.samples = 128 if final else 48
-    for name, v in D.layout()['views'].items():
+    for name, v in (views or D.layout()['views']).items():
         cam.location = building.web((v['x'], D.EYE, v['z']))
         cam.rotation_euler = (math.pi / 2 + v['pitch'], 0, v['yaw'])
         scene.render.filepath = str(folder / f'{name}.png')
         bpy.ops.render.render(write_still=True)
 
 
-def export(objects, path):
+def export(objects, path, trees=False):
+    """trees … 光を頂点の色に焼いた木。質感も向きも要らないので、省いて軽くする"""
     bpy.ops.object.select_all(action='DESELECT')
     for obj in objects:
         obj.select_set(True)
     bpy.ops.export_scene.gltf(
         filepath=str(path), export_format='GLB', use_selection=True, export_image_format='WEBP',
         export_image_quality=88, export_animations=False, export_lights=False, export_cameras=False,
-        export_vertex_color='NAME', export_vertex_color_name='Color', export_yup=True)
+        export_vertex_color='NAME', export_vertex_color_name='Color', export_yup=True,
+        export_normals=not trees, export_texcoords=not trees, export_materials='NONE' if trees else 'EXPORT')

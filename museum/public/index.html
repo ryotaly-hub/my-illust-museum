@@ -17,6 +17,7 @@
   <canvas id="view" aria-label="Michan's Museum の館内"></canvas>
   <div class="stick" id="stick" aria-hidden="true"><span></span></div>
   <p class="hint"><span class="hint-pc">左下の丸か W A S D・矢印キーで歩く　ドラッグで見回す　絵を押すと近づく</span><span class="hint-touch">丸で歩く　なぞって見回す　絵を押すと近づく</span></p>
+  <button type="button" class="map-open" id="map-open">館内図</button>
   <p class="perf" id="perf" hidden></p>
   <section class="caption" id="caption" aria-label="作品の解説" inert>
     <div aria-live="polite">
@@ -40,6 +41,26 @@
       <button type="button" id="zoom-close">閉じる</button>
     </div>
   </dialog>
+  <dialog class="map" id="map" aria-labelledby="map-title">
+    <h2 id="map-title">館内図</h2>
+    <p>行きたい部屋を押すと、移動します。</p>
+    <div class="map-scroll">
+      <div class="map-sheet" id="map-sheet">
+        <svg class="map-route" id="map-route" aria-hidden="true"><polyline /></svg>
+        <span class="map-here" id="map-here" role="img" aria-label="いまいる場所"></span>
+      </div>
+    </div>
+    <div class="map-bar">
+      <button type="button" id="leave">いったん外へ出る</button>
+      <button type="button" id="map-close">閉じる</button>
+    </div>
+  </dialog>
+  <div class="light" id="light" aria-hidden="true"></div>
+  <div class="outside">
+    <h1>Michan's Museum</h1>
+    <button type="button" id="enter">入館する</button>
+  </div>
+  <button type="button" class="skip" id="skip">スキップ</button>
   <div class="cover" role="status">
     <p class="cover-name">Michan's Museum</p>
     <div class="progress"><span id="bar"></span></div>

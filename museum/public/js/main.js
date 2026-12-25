@@ -3,7 +3,7 @@
 // ?works=数 で、飾る絵の数を変える（仮の絵をくり返す）。
 
 import * as THREE from 'three';
-import { loadMuseum } from './loader.js';
+import { loadMuseum, loadOutside } from './loader.js';
 import { hangArtworks, loadFont } from './artworks.js';
 import { furnish, SIGNS } from './furnish.js';
 import { planRooms, tour, roomAt, roomSteps } from './rooms.js';
@@ -13,6 +13,8 @@ import { stepWalker, inputDir, steer } from './walker.js';
 import { standAt, aimFrom, freeView, facing, pick } from './viewing.js';
 import { findPath, createAutoWalk } from './route.js';
 import { createCaption } from './caption.js';
+import { createMap } from './map.js';
+import { opening, DURATION } from './opening.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -32,6 +34,7 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 const WORKS = 'sample/works.json';
 const ARTIST = 'sample/artist.json';
 const STICK_TURN = 1.4; // スティックを真横に倒しきったときの、向きを変える速さ（ラジアン／秒）
+const ENTERED = 'museum-entered'; // 同じタブで入館したことがある印
 const SAMPLE_COUNT = 28; // 6 点の見本をくり返して、増築を除く全部の部屋を埋める
 
 function show(state, message = '') {
@@ -66,33 +69,9 @@ async function start(context) {
     if (!r.ok) throw new Error(`${url}: ${r.status}`);
     return r.json();
   };
-  const [{ group, layout, frame, env, addAnnexes }, samples, artist] = await Promise.all([
-    loadMuseum(renderer, (p) => { $('bar').style.width = `${p * 100}%`; }),
-    json(WORKS),
-    json(ARTIST),
-  ]);
-  const count = params.has('works') ? Math.min(200, Math.max(0, Math.floor(Number(params.get('works'))) || 0)) : SAMPLE_COUNT;
-  const works = [...Array.from({ length: count }, (_, i) => samples[i % samples.length]), artist];
-  const plan = planRooms(layout, count);
-  const { colliders } = plan;
-  const slots = [...plan.slots.slice(0, count), layout.portrait]; // works と同じ順。最後がみっちゃんの紹介
+  const layout = await json('models/layout.json');
   renderer.toneMappingExposure = layout.exposure;
   scene.background = new THREE.Color(0.88, 0.98, 1.15);
-  addAnnexes(plan.annexes);
-  await loadFont([...works.map((w) => w.title), artist.note, ...Object.values(SIGNS)].join(''));
-  const hung = hangArtworks(works, slots, frame, env, layout.exposure);
-  scene.add(group, hung.group, furnish(layout, plan, tour(layout, plan), frame, env, count));
-  if (context.isContextLost()) return; // 読み込み中に失われた。エラーの画面を出したままにする
-
-  const controls = createControls(canvas, { stickEl: $('stick') });
-  const from = layout.views[params.get('view')] ?? layout.spawn;
-  let pos = { x: from.x, z: from.z };
-  let room = roomAt(plan, pos);
-  await hung.focus(roomSteps(plan, room));
-  if (context.isContextLost()) return;
-  controls.yaw = from.yaw;
-  controls.pitch = from.pitch ?? 0;
-
   const quality = createQuality(Math.min(2, devicePixelRatio));
   function resize() {
     renderer.setPixelRatio(quality.ratio);
@@ -103,6 +82,44 @@ async function start(context) {
   }
   addEventListener('resize', resize);
   resize();
+
+  // 先に外観を出し、眺めている間に館内を読み込む。外観が読めないときは、玄関から始める
+  const bar = (p) => { $('bar').style.width = `${p * 100}%`; };
+  const outside = params.has('view') || stored(ENTERED) ? null
+    : await loadOutside(renderer, bar).catch((err) => { console.warn(err); return null; });
+  if (context.isContextLost()) return;
+  const intro = outside && createOpening({ renderer, scene, camera, outside, layout, onTick: (dt) => { if (quality.tick(dt)) resize(); } });
+
+  const [{ group, frame, env, addAnnexes }, samples, artist] = await Promise.all([
+    loadMuseum(renderer, layout, intro ? intro.progress : bar),
+    json(WORKS),
+    json(ARTIST),
+  ]);
+  const count = params.has('works') ? Math.min(200, Math.max(0, Math.floor(Number(params.get('works'))) || 0)) : SAMPLE_COUNT;
+  const works = [...Array.from({ length: count }, (_, i) => samples[i % samples.length]), artist];
+  const plan = planRooms(layout, count);
+  const { colliders } = plan;
+  const slots = [...plan.slots.slice(0, count), layout.portrait]; // works と同じ順。最後がみっちゃんの紹介
+  addAnnexes(plan.annexes);
+  await loadFont([...works.map((w) => w.title), artist.note, ...Object.values(SIGNS)].join(''));
+  const hung = hangArtworks(works, slots, frame, env, layout.exposure);
+  const inside = new THREE.Group();
+  inside.add(group, hung.group, furnish(layout, plan, tour(layout, plan), frame, env, count));
+  if (context.isContextLost()) return; // 読み込み中に失われた。エラーの画面を出したままにする
+
+  const from = layout.views[params.get('view')] ?? layout.spawn;
+  let pos = { x: from.x, z: from.z };
+  let room = roomAt(plan, pos);
+  await hung.focus(roomSteps(plan, room));
+  if (context.isContextLost()) return;
+  if (intro) {
+    await intro.play(inside, ['front_door', 'front_handle'].map((n) => group.getObjectByName(n)));
+    if (context.isContextLost()) return;
+  }
+  scene.add(inside);
+  const controls = createControls(canvas, { stickEl: $('stick') });
+  controls.yaw = from.yaw;
+  controls.pitch = from.pitch ?? 0;
 
   // 絵を見る：押すと正面まで歩き、解説を出す。その絵をもう一度押すと拡大する
   const auto = createAutoWalk();
@@ -130,6 +147,37 @@ async function start(context) {
       controls.release();
       controls.paused = open;
     },
+  });
+  let moving = false; // 館内図で部屋を移っている間
+  createMap(layout, plan, {
+    onOpen: () => {
+      auto.cancel();
+      controls.release();
+      controls.paused = true;
+      return { pos, yaw: controls.yaw, room };
+    },
+    onClose: () => { controls.paused = moving; },
+    onGo: async ({ name, view }) => {
+      moving = controls.paused = true;
+      $('light').classList.add('on');
+      const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+      const ready = hung.focus(roomSteps(plan, name));
+      await wait(calm ? 0 : 300);
+      await Promise.race([ready, wait(2000)]); // 絵の読み込みが遅いときは、待たずに移る
+      pos = { x: view.x, z: view.z };
+      room = name;
+      velocity.x = velocity.z = 0;
+      controls.yaw = view.yaw;
+      controls.pitch = view.pitch ?? 0;
+      root.classList.add('walked');
+      $('light').classList.remove('on');
+      moving = controls.paused = false;
+    },
+  });
+  $('leave').addEventListener('click', () => {
+    store(ENTERED, '');
+    params.delete('view');
+    location.replace(`${location.pathname}?${params}`);
   });
   controls.onInput = () => auto.cancel();
   controls.onTap = (x, y) => {
@@ -187,7 +235,91 @@ async function start(context) {
   }
   draw(last);
   show('ready');
+  store(ENTERED, '1');
   renderer.setAnimationLoop(draw);
+}
+
+// 保存が禁止されている設定でも、ふつうに見られるようにする
+function stored(key) {
+  try { return sessionStorage.getItem(key); } catch { return null; }
+}
+function store(key, value) {
+  try { sessionStorage.setItem(key, value); } catch { /* 次もオープニングから始まるだけ */ }
+}
+
+// 外観を見せて待ち、「入館する」で玄関まで歩く
+function createOpening({ renderer, scene, camera, outside, layout, onTick }) {
+  const enter = $('enter');
+  const look = (v) => {
+    camera.position.set(v.x, layout.eye, v.z);
+    camera.rotation.set(v.pitch ?? 0, v.yaw, 0);
+    renderer.toneMappingExposure = layout.exposure * v.bright;
+  };
+  const start = opening(0, outside.view, layout.spawn);
+  scene.add(outside.group);
+  look(start);
+  renderer.setAnimationLoop(() => renderer.render(scene, camera));
+  show('outside');
+
+  let loaded = 0;
+  let waiting = false;
+  const label = () => { if (waiting) enter.textContent = `準備しています… ${Math.floor(loaded * 100)}%`; };
+  const pressed = new Promise((resolve) => {
+    enter.addEventListener('click', () => {
+      waiting = true;
+      enter.disabled = true;
+      label();
+      resolve();
+    }, { once: true });
+  });
+
+  return {
+    progress(p) { loaded = p; label(); },
+    // innerDoor … 館内側から見た扉。外の扉が開いて見えるので、着くまで隠す
+    async play(inside, innerDoor) {
+      for (const o of innerDoor) o.visible = false;
+      await renderer.compileAsync(inside, camera, scene);
+      // 玄関の画像や形を先に送っておき、歩き出しで引っかからないようにする。すぐ外観を描き直すので、画面には出ない
+      scene.add(inside);
+      look(opening(DURATION, outside.view, layout.spawn));
+      renderer.render(scene, camera);
+      scene.remove(inside);
+      look(start);
+      renderer.render(scene, camera);
+      await pressed;
+
+      scene.add(inside);
+      if (!calm) await walk(inside);
+      inside.visible = true;
+      outside.dispose();
+      renderer.toneMappingExposure = layout.exposure;
+      $('light').style.opacity = '';
+      for (const o of innerDoor) o.visible = true;
+    },
+  };
+
+  function walk(inside) {
+    show('entering');
+    const leaves = [['l', 1], ['r', -1]].flatMap(([side, turn]) => ['door', 'handle'].map((part) => [outside.group.getObjectByName(`ext_${part}_${side}`), turn]));
+    let time = 0;
+    let last = performance.now();
+    $('skip').addEventListener('click', () => { time = DURATION; }, { once: true });
+    return new Promise((resolve) => {
+      renderer.setAnimationLoop((now) => {
+        const dt = Math.max(0, (now - last) / 1000);
+        last = now;
+        time += Math.min(dt, 0.1); // 一瞬止まっても、景色が飛ばないようにする
+        const s = opening(time, outside.view, layout.spawn);
+        look(s);
+        for (const [leaf, turn] of leaves) leaf.rotation.y = turn * s.door * 1.5;
+        inside.visible = s.door > 0; // 閉じている間は、壁の上に天窓がはみ出して見えるので出さない
+        $('light').style.opacity = s.glow;
+        renderer.render(scene, camera);
+        onTick(dt);
+        if (s.done) resolve();
+      });
+    });
+  }
 }
 
 function createPerf(renderer) {
