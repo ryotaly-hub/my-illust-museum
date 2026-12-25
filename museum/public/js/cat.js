@@ -12,6 +12,34 @@ export const layersFor = (steps) => (steps === 0 ? LAYERS : steps <= 2 ? FAR_LAY
 
 const wave = (t, speed, shift = 0) => Math.sin(t * speed + shift);
 
+// まばたき。時刻を渡すと、まぶたの閉じ具合（0 開く〜1 閉じる）を返す。ときどき、ゆっくり閉じる（猫のあいさつ）
+export function createBlink(random = Math.random) {
+  let start = null;
+  let length = 0;
+  const plan = (t) => {
+    start = t + 3 + random() * 5;
+    length = random() < 0.25 ? 1.2 : 0.3;
+  };
+  return (t) => {
+    if (start === null) plan(t);
+    const p = (t - start) / length;
+    if (p >= 1) plan(t);
+    return p > 0 && p < 1 ? Math.min(1, 1.5 * Math.sin(p * Math.PI)) : 0;
+  };
+}
+
+// 目を閉じたときの形：下へふくらむ細い線。瞳も、目（box）と同じ線へつぶす
+function closedEye(mesh, { min, max }) {
+  const closed = mesh.geometry.attributes.position.clone();
+  const middle = (min.y + max.y) / 2;
+  for (let i = 0; i < closed.count; i++) {
+    const s = (2 * closed.getX(i) - min.x - max.x) / (max.x - min.x);
+    closed.setY(i, middle - 0.007 * (1 - s * s) + (closed.getY(i) - middle) * 0.09);
+  }
+  mesh.geometry.morphAttributes.position = [closed];
+  mesh.updateMorphTargets();
+}
+
 // 毛は、少しずつふくらませた同じ形を重ね、外の層ほど細い点だけを残して見せる
 function pile(source, level) {
   const material = source.clone();
@@ -60,6 +88,12 @@ export function createCat(gltf, place, probe, { light = LIGHT, tint = 0xffffff, 
     for (const shine of ['specularColor', 'sheenColor']) o.material[shine]?.multiply(new THREE.Color(tint)); // 毛は黒いので、見える色はほとんど照り返しの色
     Object.assign(o.material, { envMap: probe.map, envMapIntensity: probe.scale * light });
   });
+  const eyes = ['l', 'r'].map((side) => {
+    const [eye, pupil] = ['eye', 'pupil'].map((part) => body.getObjectByName(`${part}_${side}`));
+    eye.geometry.computeBoundingBox();
+    for (const o of [eye, pupil]) closedEye(o, eye.geometry.boundingBox);
+    return { eye, pupil };
+  });
   const fur = body.getObjectByName('fur');
   const plain = fur.material;
   fur.material = pile(plain, 0);
@@ -83,6 +117,7 @@ export function createCat(gltf, place, probe, { light = LIGHT, tint = 0xffffff, 
     bone.quaternion.copy(back.copy(parent).invert()).multiply(turn).multiply(parent).multiply(rest);
   };
   const look = { x: 0, y: 0 };
+  const blink = createBlink();
   const twitch = { l: 0, r: 0, next: 1.5, side: 'l' };
 
   // eye … 見ている人の目の位置。しばらくそちらを見て、しばらくよそ見をする
@@ -101,6 +136,11 @@ export function createCat(gltf, place, probe, { light = LIGHT, tint = 0xffffff, 
     pose('body', Math.min(0, look.x + 0.3) * 0.25, 0.03 * wave(t, 0.41), 0.012 * wave(t, 0.6));
     const breath = 0.009 * wave(t, 1.7);
     bones.body.bone.scale.set(1 + breath, 1 + breath * 0.4, 1 + breath);
+    const lid = blink(t);
+    for (const { eye, pupil } of eyes) {
+      eye.morphTargetInfluences[0] = pupil.morphTargetInfluences[0] = lid;
+      pupil.visible = lid < 0.95; // 閉じきったら、線だけにする
+    }
     // 耳は、ときどき片方だけぴくっと動く
     if (t > twitch.next) {
       twitch.side = Math.random() < 0.5 ? 'l' : 'r';
