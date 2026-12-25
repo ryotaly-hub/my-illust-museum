@@ -14,7 +14,16 @@
   </script>
 </head>
 <body>
-  <canvas id="view"></canvas>
+  <canvas id="view" aria-label="Michan's Museum の館内"></canvas>
+  <div class="stick" id="stick" aria-hidden="true"><span></span></div>
+  <p class="hint"><span class="hint-pc">W A S D か矢印キーで歩く　ドラッグで見回す</span><span class="hint-touch">左下の丸で歩く　画面をなぞって見回す</span></p>
+  <p class="perf" id="perf" hidden></p>
+  <div class="cover" role="status">
+    <p class="cover-name">Michan's Museum</p>
+    <div class="progress"><span id="bar"></span></div>
+    <p class="message" id="message"></p>
+    <button type="button" id="retry">もう一度読み込む</button>
+  </div>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

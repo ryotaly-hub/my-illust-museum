@@ -7,6 +7,7 @@
     "start": "node --env-file-if-exists=.env index.js",
     "test": "bash test.sh && npm run test:museum",
     "test:museum": "node --test \"museum/tests/*.test.mjs\"",
+    "test:museum:browser": "node museum/tests/browser.mjs",
     "pages": "node scripts/publish-pages.js"
   },
   "keywords": [],
