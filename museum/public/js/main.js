@@ -30,8 +30,6 @@ function show(state, message = '') {
   $('message').textContent = message;
 }
 
-$('retry').addEventListener('click', () => location.reload());
-
 const gl = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
 if (!gl) {
   show('unsupported', 'お使いのブラウザでは3Dを表示できません。別のブラウザか、新しい機種でお試しください。');
@@ -58,6 +56,7 @@ async function start(context) {
   renderer.toneMappingExposure = layout.exposure;
   scene.background = new THREE.Color(0.88, 0.98, 1.15);
   scene.add(group, await hangArtworks(SAMPLES, layout.slots, frame, env.room1, layout.exposure));
+  if (context.isContextLost()) return; // 読み込み中に失われた。エラーの画面を出したままにする
 
   const controls = createControls(canvas, { stickEl: $('stick') });
   const from = layout.views[params.get('view')] ?? layout.spawn;

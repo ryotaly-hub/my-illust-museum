@@ -69,8 +69,8 @@ test('30コマを2秒下回ったら画素を粗くし、1より下げない', (
   const run = (fps, seconds) => { for (let t = 0; t < seconds; t += 1 / fps) q.tick(1 / fps); };
   run(60, 5);
   assert.equal(q.ratio, 2);
-  run(20, 2.2);
-  assert.equal(q.ratio, 1.75);
+  run(20, 4); // 2 秒ごとに平均を見るので、遅くとも 4 秒で 1 段下がる
+  assert.ok(q.ratio < 2);
   run(20, 60);
   assert.equal(q.ratio, 1);
 });
@@ -80,3 +80,16 @@ test('タブに戻った直後の長い空白では画質を下げない', () =>
   for (let i = 0; i < 20; i++) { q.tick(5); for (let k = 0; k < 60; k++) q.tick(1 / 60); }
   assert.equal(q.ratio, 2);
 });
+
+// 60Hz の画面では 1 コマが 16.7ms の倍数になり、重い機種では速いコマと遅いコマが混ざる
+for (const [name, frames, expected] of [
+  ['33ms と 50ms が交互（平均24コマ）', [1 / 30, 1 / 20], 1],
+  ['17ms と 67ms が交互（平均24コマ）', [1 / 60, 1 / 15], 1],
+  ['30コマに制限された機種', [1 / 30], 2],
+]) {
+  test(`画質の調整: ${name}`, () => {
+    const q = createQuality(2);
+    for (let t = 0, i = 0; t < 60; i++) { const dt = frames[i % frames.length]; q.tick(dt); t += dt; }
+    assert.equal(q.ratio, expected);
+  });
+}

@@ -24,6 +24,25 @@
     <p class="message" id="message"></p>
     <button type="button" id="retry">もう一度読み込む</button>
   </div>
+  <!-- 本体のプログラムが読めない・動かないときも、理由とボタンを出す。古いブラウザでも動く書き方にしておく -->
+  <script>
+    (function () {
+      var root = document.documentElement;
+      function show(state, text) {
+        if (root.dataset.state !== 'loading') return;
+        root.dataset.state = state;
+        document.getElementById('message').textContent = text;
+      }
+      document.getElementById('retry').addEventListener('click', function () { location.reload(); });
+      addEventListener('error', function (e) {
+        if (e.target !== window && e.target.tagName !== 'SCRIPT') return; // 書体などが読めないだけなら続ける
+        show('error', '美術館を読み込めませんでした。通信の状態を確かめて、もう一度お試しください。');
+      }, true);
+      if (!HTMLScriptElement.supports || !HTMLScriptElement.supports('importmap')) {
+        show('unsupported', 'お使いのブラウザでは3Dを表示できません。別のブラウザか、新しい機種でお試しください。');
+      }
+    })();
+  </script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

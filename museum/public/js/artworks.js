@@ -12,10 +12,8 @@ export async function hangArtworks(works, slots, frame, env, exposure) {
 
   await Promise.all(works.slice(0, slots.length).map(async (work, i) => {
     const slot = slots[i];
-    const texture = await loader.loadAsync(work.image);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 8;
-    const { w, h } = fitArtwork(texture.image.width, texture.image.height, slot.maxW, slot.maxH);
+    const texture = await loader.loadAsync(work.image).catch(() => null); // 読めない絵の場所は、空の額にする
+    const { w, h } = fitArtwork(texture?.image.width, texture?.image.height, slot.maxW, slot.maxH);
     const outerW = w + 2 * (RAIL + MAT);
     const outerH = h + 2 * (RAIL + MAT);
 
@@ -26,11 +24,16 @@ export async function hangArtworks(works, slots, frame, env, exposure) {
     group.add(wall);
 
     // 絵の色は変えたくないので、画面の明るさ調整（AgX）を通さない。上のライトに近いほうをわずかに明るくする
-    const art = plane(w, h, new THREE.MeshBasicMaterial({ map: texture, toneMapped: false, vertexColors: true }), 0.016);
-    const c = art.geometry.attributes.position;
-    art.geometry.setAttribute('color', new THREE.Float32BufferAttribute(
-      Array.from({ length: c.count }, (_, k) => (c.getY(k) > 0 ? [1, 0.985, 0.955] : [0.90, 0.875, 0.835])).flat(), 3));
-    wall.add(art, plane(w + 2 * MAT + 0.04, h + 2 * MAT + 0.04, matBoard, 0.012));
+    if (texture) {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 8;
+      const art = plane(w, h, new THREE.MeshBasicMaterial({ map: texture, toneMapped: false, vertexColors: true }), 0.016);
+      const c = art.geometry.attributes.position;
+      art.geometry.setAttribute('color', new THREE.Float32BufferAttribute(
+        Array.from({ length: c.count }, (_, k) => (c.getY(k) > 0 ? [1, 0.985, 0.955] : [0.90, 0.875, 0.835])).flat(), 3));
+      wall.add(art);
+    }
+    wall.add(plane(w + 2 * MAT + 0.04, h + 2 * MAT + 0.04, matBoard, 0.012));
     const dark = plane(outerW + 0.5, outerH + 0.5, shadow, 0.003);
     dark.position.y = -0.07;
     dark.renderOrder = 1;

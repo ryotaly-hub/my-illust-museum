@@ -6,7 +6,9 @@ import { openChrome, serve } from './chrome.mjs';
 
 const normal = await serve();
 const broken = await serve('models/');
-after(() => { normal.close(); broken.close(); });
+const noLibrary = await serve('vendor/');
+const noPicture = await serve('sample/2');
+after(() => { for (const s of [normal, broken, noLibrary, noPicture]) s.close(); });
 
 const message = 'document.getElementById("message").textContent';
 const retryShown = 'getComputedStyle(document.getElementById("retry")).display !== "none"';
@@ -41,6 +43,39 @@ test('ブラウザでの確認', { concurrency: true }, async (t) => {
       await sleep(300);
       assert.equal(await c.evaluate('document.documentElement.dataset.state'), 'error');
       assert.equal(await c.evaluate(retryShown), true);
+    })),
+    t.test('読み込みの途中で表示が失われたら、読み込みが終わってもやり直しのボタンを出したままにする', () => withChrome([], async (c) => {
+      await c.send('Page.addScriptToEvaluateOnNewDocument', { source: `{
+        const original = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (...args) {
+          const gl = original.apply(this, args);
+          if (this.id === 'view') setTimeout(() => gl.getExtension('WEBGL_lose_context').loseContext(), 0);
+          return gl;
+        };
+      }` });
+      assert.equal(await c.open(normal.url), 'error');
+      await sleep(4000);
+      assert.equal(await c.evaluate('document.documentElement.dataset.state'), 'error');
+      assert.equal(await c.evaluate(retryShown), true);
+    })),
+    t.test('プログラムを読めなければ、文面とやり直しのボタンを出す', () => withChrome([], async (c) => {
+      assert.equal(await c.open(noLibrary.url), 'error');
+      assert.match(await c.evaluate(message), /美術館を読み込めませんでした/);
+      assert.equal(await c.evaluate(retryShown), true);
+      await c.evaluate('window.before = true; document.getElementById("retry").click()');
+      assert.ok(await until(() => c.evaluate('window.before === undefined'), 3000), 'ボタンを押しても読み込み直さない');
+    })),
+    t.test('古いブラウザなら、理由を文章で出す', () => withChrome([], async (c) => {
+      await c.send('Page.addScriptToEvaluateOnNewDocument', { source: 'HTMLScriptElement.supports = () => false;' });
+      assert.equal(await c.open(normal.url), 'unsupported');
+      assert.match(await c.evaluate(message), /お使いのブラウザでは3Dを表示できません/);
+    })),
+    t.test('絵が1枚読めなくても、入館できる', () => withChrome([], async (c) => {
+      assert.equal(await c.open(noPicture.url), 'ready');
+    })),
+    t.test('スティックを長押ししても、文字の選択が始まらない', () => withChrome([], async (c) => {
+      await c.open(normal.url, { width: 390, height: 844, mobile: true });
+      assert.deepEqual(await c.evaluate(`['.stick', '.stick span', '.hint'].map((s) => getComputedStyle(document.querySelector(s)).userSelect)`), ['none', 'none', 'none']);
     })),
     t.test('W キーで第1展示室へ歩き、押したまま画面を離れると止まる', () => withChrome([], async (c) => {
       assert.equal(await c.open(`${normal.url}?perf`), 'ready');
