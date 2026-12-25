@@ -51,6 +51,23 @@ test('スティックを倒しながら、別の指で見回せる', () => {
   assert.ok(s.c.yaw !== 0 && s.c.stick.y > 0.9);
 });
 
+test('肖像の上から始めたなぞりでは見回さない。短く押せば、押したことになる', () => {
+  const s = setup();
+  const taps = [];
+  s.c.grabs = (x) => x < 100;
+  s.c.onTap = (x) => taps.push(x);
+  s.fire(s.canvas, 'pointerdown', { pointerId: 1, clientX: 50, clientY: 50 });
+  s.fire(s.canvas, 'pointermove', { pointerId: 1, clientX: 250, clientY: 90 });
+  s.fire(s.canvas, 'pointerup', { pointerId: 1, clientX: 250, clientY: 90 });
+  assert.deepEqual([s.c.yaw, s.c.pitch, taps.length], [0, 0, 0]);
+  s.fire(s.canvas, 'pointerdown', { pointerId: 1, clientX: 50, clientY: 50 });
+  s.fire(s.canvas, 'pointerup', { pointerId: 1, clientX: 50, clientY: 50 });
+  assert.deepEqual(taps, [50]);
+  s.fire(s.canvas, 'pointerdown', { pointerId: 1, clientX: 200, clientY: 50 });
+  s.fire(s.canvas, 'pointermove', { pointerId: 1, clientX: 50, clientY: 50 });
+  assert.notEqual(s.c.yaw, 0);
+});
+
 test('上下の見回しは60度まで', () => {
   const s = setup();
   s.fire(s.canvas, 'pointerdown', { pointerId: 1, clientX: 0, clientY: 0 });

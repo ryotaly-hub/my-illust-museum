@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { formatDate, captionOf, standAt, facing, pick, freeView, aimFrom } from '../public/js/viewing.js';
+import { formatDate, captionOf, standAt, facing, pick, onWall, freeView, aimFrom } from '../public/js/viewing.js';
 
 import { planRooms } from '../public/js/rooms.js';
 import { findPath } from '../public/js/route.js';
@@ -121,3 +121,14 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 76
     }
   });
 }
+
+test('画面の先が、絵の面のどこに当たるか。裏側や、面と平行な向きなら null', () => {
+  const slot = { x: -9.85, y: 1.75, z: -3, yaw: Math.PI / 2 }; // 東を向いた壁。向かって右は -z
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ${b}`);
+  const p = onWall({ x: -7.85, y: 1.6, z: -3 }, { x: -1, y: 0.1, z: -0.2 }, slot);
+  near(p.x, 0.4);
+  near(p.y, 0.05);
+  near(p.t, 2);
+  assert.equal(onWall({ x: -7.85, y: 1.6, z: -3 }, { x: 1, y: 0, z: 0 }, slot), null);
+  assert.equal(onWall({ x: -7.85, y: 1.6, z: -3 }, { x: 0, y: 0, z: 1 }, slot), null);
+});

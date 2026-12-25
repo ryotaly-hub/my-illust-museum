@@ -103,6 +103,7 @@ assets/               画像などの素材（中身は git 管理外）
 - **左下のスティック**（パソコンでも出る）: 横はその場で旋回、上下は前後、斜めは曲がりながら進む（`walker.js` の `steer`）。キーボードの A・D・左右の矢印キーは横歩き。
 - 絵のデータは `{ id, title, date, concept, thoughts, image, width, height }`（`width`・`height` は画像の画素数。読み込む前に額の大きさを決めるため）。みっちゃんの紹介は `sample/artist.json`。`date` は `YYYY`・`YYYY-MM`・`YYYY-MM-DD`・空のどれか。今は仮の `museum/public/sample/works.json` を読む。
 - 確認用の URL: `?view=entrance|room1〜room4|court|small|michan|annex|art` でその地点に立つ。`?works=数` で飾る絵の数を変える（仮の絵のくり返し。何も付けないと 28 点）。`?perf` で重さの目安を出す。
+- **肖像の目とログインの入口**（`eyes.js`）: 瞳はカーソルや指を追う。肖像の正面で、顔の中心（両目の間）のまわりを 10 周すると目を回し、ログインの画面（`#login`）が出る。隠し扉であって鍵ではない（照合は段階3でサーバーにつなぐ。今は「準備中」と出るだけ）。肖像の画像は瞳を消したものを使い、`artist.json` の `eyes`（目の中心と半径）と `pupil`（瞳の画像と半径）で重ねる。どれも絵の横幅を 1 とした、左上からの値。`eyes` がなければ、ふつうの絵として飾る。
 - `museum/public/sample/` の絵は仮のもの。リポジトリは公開なので、本物の絵や個人情報は入れない。
 
 ## 資料の保存場所

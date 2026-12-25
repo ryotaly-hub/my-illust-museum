@@ -11,10 +11,11 @@ import { planRooms, tour, roomAt, roomSteps } from './rooms.js';
 import { createControls } from './controls.js';
 import { createQuality } from './quality.js';
 import { stepWalker, inputDir, steer } from './walker.js';
-import { standAt, aimFrom, freeView, facing, pick } from './viewing.js';
+import { standAt, aimFrom, freeView, facing, pick, onWall } from './viewing.js';
 import { findPath, createAutoWalk } from './route.js';
 import { createCaption } from './caption.js';
 import { createMap } from './map.js';
+import { createEyes, createSpinner, TURNS } from './eyes.js';
 import { opening, DURATION } from './opening.js';
 
 const $ = (id) => document.getElementById(id);
@@ -114,6 +115,10 @@ async function start(context) {
     const size = hung.sizes.at(-1);
     size.below = belowPortrait(layout.portrait, size.h); // 肖像の前に立ったとき、猫まで見える所に立つ
   }
+  const portrait = works.length - 1;
+  const eyes = artist.eyes && await createEyes(artist, layout.portrait, hung.sizes[portrait])
+    .catch((err) => { console.warn(err); return null; }); // 瞳がなくても、見学はできる
+  if (eyes) inside.add(eyes.root);
   if (context.isContextLost()) return; // 読み込み中に失われた。エラーの画面を出したままにする
 
   const from = layout.views[params.get('view')] ?? layout.spawn;
@@ -210,10 +215,11 @@ async function start(context) {
     location.replace(`${location.pathname}?${params}`);
   });
   controls.onInput = () => auto.cancel();
+  // 画面の (x, y) が指す向き
+  const ray = (x, y) => new THREE.Vector3((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, 0.5).unproject(camera).sub(camera.position);
   controls.onTap = (x, y) => {
     if (performance.now() - turnedAt < 600) return; // 解説の長さが変わってボタンが動き、続けて押した分が館内に当たった
-    const d = new THREE.Vector3((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, 0.5).unproject(camera).sub(camera.position);
-    const hit = pick(camera.position, d, slots, hung.sizes, colliders);
+    const hit = pick(camera.position, ray(x, y), slots, hung.sizes, colliders);
     if (!hit) return;
     if (hit.work === caption.shown && !auto.active) caption.open(hit.work);
     else if ('work' in hit) visit(hit.work);
@@ -222,6 +228,57 @@ async function start(context) {
       guide = -1;
       if (path) auto.go(path, {}, colliders);
     }
+  };
+
+  // 肖像の目：カーソルや指を追う。正面に立って顔の前で続けて回すと、目を回してログインの画面を出す
+  let pointer = null;
+  const spinner = createSpinner();
+  const login = $('login');
+  const onPortrait = (x, y) => { // 正面に立っているときの、肖像の上の位置。外れていれば null
+    if (!eyes || eyes.dizzy || controls.paused || auto.active || caption.shown !== portrait) return null;
+    const p = onWall(camera.position, ray(x, y), layout.portrait);
+    const { w, h } = hung.sizes[portrait];
+    return p && Math.abs(p.x) < w / 2 && Math.abs(p.y) < h / 2 ? p : null;
+  };
+  controls.grabs = (x, y) => !!onPortrait(x, y);
+  const follow = (e) => {
+    if ($('stick').contains(e.target)) return; // 歩いている指は追わない
+    pointer = { x: e.clientX, y: e.clientY };
+    const p = onPortrait(pointer.x, pointer.y);
+    if (!p) return;
+    spinner.add(p.x - eyes.center.x, p.y - eyes.center.y, e.timeStamp);
+    if (spinner.turns < TURNS) return;
+    eyes.dizzy = true;
+    controls.release();
+    controls.paused = true;
+    setTimeout(() => login.showModal(), calm ? 0 : 1300);
+  };
+  addEventListener('pointerdown', follow);
+  addEventListener('pointermove', follow);
+  for (const type of ['pointerup', 'pointercancel']) addEventListener(type, (e) => { if (e.pointerType !== 'mouse') pointer = null; });
+  root.addEventListener('pointerleave', () => { pointer = null; });
+  login.addEventListener('close', () => {
+    $('login-form').reset();
+    $('login-message').textContent = '';
+    spinner.reset();
+    eyes.dizzy = false;
+    controls.paused = false;
+  });
+  $('login-close').addEventListener('click', () => login.close());
+  $('login-form').addEventListener('submit', (e) => { // 段階3で、サーバーでの照合につなぐ
+    e.preventDefault();
+    $('login-form').reset();
+    $('login-message').textContent = 'ログインの仕組みは、まだ準備中です。';
+  });
+  // 瞳の見る先。カーソルも指もなければ、見ている人のほうを向く
+  const gaze = () => {
+    const p = pointer && onWall(camera.position, ray(pointer.x, pointer.y), layout.portrait);
+    if (p) return p;
+    const dx = camera.position.x - layout.portrait.x;
+    const dz = camera.position.z - layout.portrait.z;
+    const [nx, nz] = [Math.sin(layout.portrait.yaw), Math.cos(layout.portrait.yaw)];
+    const k = 0.12 / Math.max(0.3, dx * nx + dz * nz); // 正面からずれているほど、瞳が寄る
+    return { x: eyes.center.x + (dx * nz - dz * nx) * k, y: eyes.center.y + (camera.position.y - layout.portrait.y) * k };
   };
 
   const perf = params.has('perf') ? createPerf(renderer) : null;
@@ -262,6 +319,10 @@ async function start(context) {
     caption.show(auto.active ? guide : facing(pos, controls.yaw, slots, caption.shown, colliders));
     if (caption.shown >= 0) root.classList.add('walked'); // 絵の前まで来られたら、操作の案内は消す
     if (cat?.root.visible && !calm) cat.update(now / 1000, Math.min(dt, 0.1), camera.position);
+    if (eyes) {
+      eyes.root.visible = hung.shows(portrait);
+      if (eyes.root.visible) eyes.update(Math.min(dt, 0.1), gaze(), spinner.turns);
+    }
     renderer.render(scene, camera);
     if (quality.tick(dt)) resize();
     perf?.(dt, quality.ratio, pos, controls.yaw);

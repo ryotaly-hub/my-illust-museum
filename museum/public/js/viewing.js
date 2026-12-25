@@ -82,6 +82,18 @@ export function angle(a) {
   return Math.atan2(Math.sin(a), Math.cos(a));
 }
 
+// origin から direction へ進んだ先が、絵の面のどこに当たるか。x・y は絵の真ん中から右・上へ（メートル）、t は進んだ割合。裏側からなら null
+export function onWall(origin, direction, slot) {
+  const [nx, nz] = [Math.sin(slot.yaw), Math.cos(slot.yaw)];
+  const toward = direction.x * nx + direction.z * nz;
+  if (toward >= -1e-6) return null;
+  const t = ((slot.x - origin.x) * nx + (slot.z - origin.z) * nz) / toward;
+  if (t <= 0) return null;
+  const dx = origin.x + direction.x * t - slot.x;
+  const dz = origin.z + direction.z * t - slot.z;
+  return { x: dx * nz - dz * nx, y: origin.y + direction.y * t - slot.y, t };
+}
+
 // 画面を押した先。見えている絵なら { work: 番号 }、床なら { floor: { x, z } }、ほかは null。
 // direction は origin（目の位置）から押した所への向き
 export function pick(origin, direction, slots, sizes, colliders) {
@@ -89,16 +101,9 @@ export function pick(origin, direction, slots, sizes, colliders) {
   let work = -1;
   let nearest = Infinity;
   sizes.forEach((size, i) => {
-    const slot = slots[i];
-    const [nx, nz] = [Math.sin(slot.yaw), Math.cos(slot.yaw)];
-    const toward = direction.x * nx + direction.z * nz;
-    if (toward >= -1e-6) return; // 裏側から
-    const t = ((slot.x - origin.x) * nx + (slot.z - origin.z) * nz) / toward;
-    if (t <= 0 || t >= nearest) return;
-    const p = hit(t);
-    const side = (p.x - slot.x) * nz - (p.z - slot.z) * nx;
-    if (Math.abs(side) > size.w / 2 || Math.abs(p.y - slot.y) > size.h / 2) return;
-    if (sees(origin, hit(t * 0.999), colliders)) [work, nearest] = [i, t];
+    const p = onWall(origin, direction, slots[i]);
+    if (!p || p.t >= nearest || Math.abs(p.x) > size.w / 2 || Math.abs(p.y) > size.h / 2) return;
+    if (sees(origin, hit(p.t * 0.999), colliders)) [work, nearest] = [i, p.t];
   });
   if (work >= 0) return { work };
   if (direction.y >= 0) return null;

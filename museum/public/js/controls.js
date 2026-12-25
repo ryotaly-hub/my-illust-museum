@@ -12,9 +12,10 @@ export function createControls(canvas, { win = window, doc = document, stickEl =
     keys: new Set(), stick: { x: 0, y: 0 }, yaw: 0, pitch: 0, release,
     paused: false,     // 拡大中など、館内を動かさない間
     onTap: () => {},   // 画面を短く押した (x, y)
+    grabs: () => false, // (x, y) から始めたなぞりを、見回しに使わないなら true
     onInput: () => {}, // 歩く・見回す操作を始めた
   };
-  let look = null;    // 見回し中の指 { id, x, y, startX, startY, at, moved }
+  let look = null;    // 見回し中の指 { id, x, y, startX, startY, at, moved, held }
   let stickId = null; // スティックを押している指
 
   function release() {
@@ -41,7 +42,7 @@ export function createControls(canvas, { win = window, doc = document, stickEl =
 
   canvas.addEventListener('pointerdown', (e) => {
     if (c.paused || look || e.button > 0) return;
-    look = { id: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, at: e.timeStamp, moved: false };
+    look = { id: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, at: e.timeStamp, moved: false, held: c.grabs(e.clientX, e.clientY) };
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -49,8 +50,9 @@ export function createControls(canvas, { win = window, doc = document, stickEl =
     if (e.pointerType === 'mouse' && e.buttons === 0) { look = null; return; } // 離した合図が届かなかった
     if (!look.moved && Math.hypot(e.clientX - look.startX, e.clientY - look.startY) > TAP_MOVE) {
       look.moved = true;
-      c.onInput();
+      if (!look.held) c.onInput();
     }
+    if (look.held) return;
     // つかんだ景色を動かす向き（右へなぞると左を向く）
     c.yaw += (e.clientX - look.x) * LOOK;
     c.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, c.pitch + (e.clientY - look.y) * LOOK));

@@ -72,6 +72,7 @@ export function hangArtworks(works, slots, frame, env) {
   return {
     group,
     sizes: items.map((o) => ({ w: o.outerW, h: o.outerH, below: PLATE_GAP + PLATE_H })), // 額を含む大きさ。works と同じ順
+    shows: (i) => !!items[i].art, // 絵の画像が出ているか
     // steps … いる部屋から各部屋までの扉の数。いる部屋と隣の部屋の絵がそろったら完了する
     async focus(steps) {
       const soon = [];

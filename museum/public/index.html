@@ -57,6 +57,19 @@
       <button type="button" id="map-close">閉じる</button>
     </div>
   </dialog>
+  <dialog class="map login" id="login" aria-labelledby="login-title">
+    <h2 id="login-title">目が回りました</h2>
+    <p>ここから先は、美術館の人だけが入れます。</p>
+    <form id="login-form">
+      <label for="login-password">パスワード</label>
+      <input type="password" id="login-password" autocomplete="current-password" required>
+      <p id="login-message" role="status"></p>
+      <div class="map-bar">
+        <button type="submit">ログイン</button>
+        <button type="button" id="login-close">閉じる</button>
+      </div>
+    </form>
+  </dialog>
   <div class="light" id="light" aria-hidden="true"></div>
   <div class="outside">
     <h1>Michan's Museum</h1>

@@ -69,6 +69,14 @@ html:not([data-state="ready"]) :is(.stick, .hint, .map-open, .caption) { visibil
   .map-bar { flex-direction: column; justify-content: end; }
 }
 
+/* 肖像の目を回すと出る、管理者のログイン */
+.login { width: min(360px, calc(100vw - 16px)); }
+.login form { display: flex; flex-direction: column; gap: .5rem; }
+.login label { font-size: .85rem; font-weight: 700; }
+.login input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 .8em; font: inherit; font-size: 1rem; border: 1px solid #c9b896; border-radius: 3px; background: #fff; color: inherit; user-select: text; -webkit-user-select: text; } /* 16px より小さいと、iPhone が画面を拡大する */
+.login input:focus-visible { outline: 3px solid #8f6b32; outline-offset: 2px; }
+.login #login-message:empty { display: none; }
+
 /* 歩くためのスティック。指でもマウスでも倒せる */
 .stick { cursor: grab; position: fixed; left: calc(24px + env(safe-area-inset-left)); bottom: calc(28px + env(safe-area-inset-bottom)); width: 120px; height: 120px; border-radius: 50%; background: rgba(255, 252, 245, .28); border: 1px solid rgba(255, 252, 245, .7); box-shadow: 0 2px 14px rgba(50, 38, 22, .22); touch-action: none; }
 .stick:active { cursor: grabbing; }

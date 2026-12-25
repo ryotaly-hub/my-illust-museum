@@ -308,6 +308,54 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 240000 }, async (t) 
       assert.equal(await frames(), true);
       assert.deepEqual(c.errors, []);
     })),
+    t.test('肖像の顔の前でカーソルを10回まわすと、ログインの画面が出る。閉じるとまた歩け、回数は初めから', () => withChrome([], async (c) => {
+      await c.open(`${normal.url}?view=michan&perf`, { width: 1280, height: 720 });
+      const spin = (turns, x = 525, y = 215) => circles(turns, x, y, (px, py) => c.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: px, y: py }));
+      await spin(11, 710, 330); // まだ正面に立っていない
+      await click(c, 710, 330);
+      assert.ok(await until(async () => await captionTitle(c) === 'みっちゃん', 9000));
+      await sleep(800);
+      await spin(9);
+      await sleep(1600);
+      assert.equal(await loginOpen(c), false);
+      await spin(1.5);
+      assert.ok(await until(() => loginOpen(c), 4000));
+      await c.evaluate(`document.getElementById('login-password').value = 'x'; document.querySelector('#login-form [type=submit]').click()`);
+      assert.match(await c.evaluate('document.getElementById("login-message").textContent'), /準備中/);
+      assert.equal(await c.evaluate('document.getElementById("login-password").value'), '');
+      await click(c, ...await c.evaluate(`(() => { const r = document.getElementById('login-close').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`));
+      assert.equal(await loginOpen(c), false);
+      await spin(3);
+      await sleep(1600);
+      assert.equal(await loginOpen(c), false);
+      const place = () => c.evaluate('document.getElementById("perf").textContent.match(/位置.*/)[0]');
+      const before = await place();
+      await key(c, 'KeyS', 's', 700);
+      await sleep(700);
+      assert.notEqual(await place(), before);
+      assert.deepEqual(c.errors, []);
+    })),
+    t.test('スマホでは、顔の上で指を回すとログインの画面が出る。その間は見回さない。ほかの所をなぞれば見回せる', () => withChrome([], async (c) => {
+      await c.open(`${normal.url}?view=michan&perf`, { width: 390, height: 780, mobile: true });
+      await click(c, 215, 350);
+      assert.ok(await until(async () => await captionTitle(c) === 'みっちゃん', 9000));
+      await sleep(1200);
+      const facingNow = async () => { await sleep(700); return c.evaluate('document.getElementById("perf").textContent.match(/向き (.*)）/)[1]'); };
+      const touch = (type, x, y) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ id: 1, x, y }] });
+      const before = await facingNow();
+      await touch('touchStart', 255, 385);
+      await circles(5, 195, 385, (x, y) => touch('touchMove', x, y));
+      assert.equal(await facingNow(), before);
+      await circles(5.5, 195, 385, (x, y) => touch('touchMove', x, y));
+      await touch('touchEnd');
+      assert.ok(await until(() => loginOpen(c), 4000));
+      await c.evaluate('document.getElementById("login").close()');
+      await touch('touchStart', 200, 720);
+      await touch('touchMove', 260, 720);
+      await touch('touchEnd');
+      assert.notEqual(await facingNow(), before);
+      assert.deepEqual(c.errors, []);
+    })),
     t.test('黒猫を読めなくても、入館できる', () => withChrome([], async (c) => {
       assert.equal(await c.open(`${noCat.url}?view=michan`), 'ready');
     })),
@@ -476,6 +524,13 @@ async function until(ok, ms) {
 
 // 出ている解説の題名（出ていなければ null）
 const captionTitle = (c) => c.evaluate('document.getElementById("caption")?.classList.contains("open") ? document.getElementById("caption-title").textContent : null');
+
+const loginOpen = (c) => c.evaluate('document.getElementById("login").open');
+
+// (x, y) のまわりを回る
+async function circles(turns, x, y, move) {
+  for (let i = 0; i <= turns * 12; i++) await move(x + Math.cos((i * Math.PI) / 6) * 60, y + Math.sin((i * Math.PI) / 6) * 60);
+}
 
 async function click(c, x, y) {
   for (const [type, buttons] of [['mousePressed', 1], ['mouseReleased', 0]]) {
