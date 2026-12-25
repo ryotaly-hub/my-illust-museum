@@ -13,6 +13,8 @@ app.use((req, res, next) => (req.path === '/api/import' ? next() : jsonParser(re
 
 // 画面（public/）と作品画像（assets/）を配信する
 app.use(express.static(path.join(__dirname, 'public')));
+// 3D 美術館（作り替え中の試作。GitHub Pages には含めない）
+app.use('/museum', express.static(path.join(__dirname, 'museum', 'public')));
 app.use('/assets/works', express.static(UPLOAD_DIR));
 app.use('/assets', express.static(ASSETS_DIR));
 

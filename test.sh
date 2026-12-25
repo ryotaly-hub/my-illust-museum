@@ -161,6 +161,10 @@ assert_eq "pages: works count" "$(curl -s "$BASE_URL/api/works" | jq '.works | l
 assert_eq "pages: relative image paths" "0" "$(jq '[.works[].image | select(startswith("/"))] | length' "$PAGES_DIR/data/works.json")"
 assert_eq "pages: no admin.js" "no" "$([ -e "$PAGES_DIR/admin.js" ] && echo yes || echo no)"
 
+# --- 3D 美術館（museum/）の配信 ---
+assert_eq "GET /museum/ status" "200" "$(curl -s -o /dev/null -w "%{http_code}" "$BASE_URL/museum/")"
+assert_eq "GET /museum/ three.js" "200" "$(curl -s -o /dev/null -w "%{http_code}" "$BASE_URL/museum/vendor/three/three.module.js")"
+
 # --- 存在しないルート ---
 res=$(curl -s -o /dev/null -w "%{http_code}" "$BASE_URL/not-found")
 assert_eq "GET /not-found status" "404" "$res"

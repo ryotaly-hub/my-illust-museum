@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env index.js",
     "test": "bash test.sh",
+    "test:museum": "node --test \"museum/tests/*.test.mjs\"",
     "pages": "node scripts/publish-pages.js"
   },
   "keywords": [],
@@ -13,6 +14,7 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "express": "^5.2.1"
+    "express": "^5.2.1",
+    "three": "0.188.0"
   }
 }
