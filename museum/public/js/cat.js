@@ -18,7 +18,7 @@ export function createBlink(random = Math.random) {
   let length = 0;
   const plan = (t) => {
     start = t + 3 + random() * 5;
-    length = random() < 0.25 ? 1.2 : 0.3;
+    length = random() < 0.25 ? 0.6 : 0.15;
   };
   return (t) => {
     if (start === null) plan(t);

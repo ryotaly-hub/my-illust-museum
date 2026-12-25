@@ -11,5 +11,5 @@ test('黒猫は、たまにまばたきする。必ず閉じきり、また開�
   const starts = lids.flatMap((v, i) => (v > 0 && lids[i - 1] === 0 ? [i] : []));
   assert.ok(starts.length >= 12 && starts.length <= 40, `2 分間に ${starts.length} 回`);
   for (const [k, i] of starts.slice(0, -1).entries()) assert.equal(Math.max(...lids.slice(i, starts[k + 1])), 1, '閉じきらない');
-  assert.ok(lids.filter((v) => v > 0).length / lids.length < 0.15, '目を閉じている時間が長い');
+  assert.ok(lids.filter((v) => v > 0).length / lids.length < 0.08, '目を閉じている時間が長い');
 });

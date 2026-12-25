@@ -173,8 +173,8 @@ ANNEX_SLOTS = [
 ]
 PORTRAIT = dict(_slot('michan', 1, MICHAN[0] + H, -3.0, WEST, 1.9, 2.3), y=1.75)   # みっちゃんの肖像
 
-CAT = dict(room='michan', x=MICHAN[0] + H + 0.45, z=-3.3, yaw=math.pi / 2 + 0.3)   # 肖像の下に居ついた黒猫。正面を yaw へ向ける
-CAT_BOX = (-9.7, -9.1, -3.6, -3.0)
+CAT = dict(room='michan', x=MICHAN[0] + H + 0.45, z=-3.65, yaw=math.pi / 2 + 0.3)   # 肖像の右端の下に居ついた黒猫。正面を yaw へ向ける
+CAT_BOX = (-9.7, -9.1, -3.95, -3.35)
 DOOR_CAT = dict(x=1.62, z=0.75, yaw=-0.12)   # オープニングで、扉の右に座って迎える黒猫
 
 

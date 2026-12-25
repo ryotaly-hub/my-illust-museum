@@ -68,7 +68,7 @@ test('みっちゃんの間の入口を通れる', () => {
 test('黒猫は、みっちゃんの肖像の下の床にいて、通り抜けられない', () => {
   const { cat, portrait } = layout;
   assert.equal(cat.room, 'michan');
-  assert.ok(Math.abs(cat.z - portrait.z) < portrait.maxW / 2, '肖像の幅の中にいる');
+  assert.ok(portrait.z - cat.z > 0.5 && portrait.z - cat.z < portrait.maxW / 2, '肖像の右端のあたりにいる'); // 肖像に向かって右が -z
   assert.ok(cat.x - portrait.x > 0.25 && cat.x - portrait.x < 0.8, '壁のすぐ前にいる');
   assert.ok(!canStand(cat));
   const end = walk({ x: -6, z: cat.z }, { x: -1, z: 0 }, 8);
