@@ -182,6 +182,26 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 180000 }, async (t) 
       assert.deepEqual(await at(c), a);
       assert.ok(a.z > -13);
     })),
+    t.test('スティックを横に倒すとその場で右を向き、斜めに倒すと右へ曲がりながら進む', () => withChrome([], async (c) => {
+      await c.open(`${normal.url}?view=room1&perf`, { width: 390, height: 844, mobile: true });
+      assert.ok(await until(async () => Number.isFinite((await at(c)).z), 3000));
+      const s = await c.evaluate('document.getElementById("stick").getBoundingClientRect().toJSON()');
+      const [x, y] = [s.left + s.width / 2, s.top + s.height / 2];
+      const hold = async (dx, dy, ms) => {
+        await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x, y }] });
+        await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ id: 1, x: x + dx, y: y + dy }] });
+        await sleep(ms);
+        await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await sleep(1100);
+        return at(c);
+      };
+      const a = await at(c);
+      const b = await hold(55, 0, 700);
+      assert.ok(b.yaw < a.yaw - 0.4, `右を向かない ${a.yaw} → ${b.yaw}`);
+      assert.deepEqual([b.x, b.z], [a.x, a.z]);
+      const d = await hold(40, -40, 900);
+      assert.ok(d.yaw < b.yaw - 0.1 && Math.hypot(d.x - b.x, d.z - b.z) > 0.4, JSON.stringify([b, d]));
+    })),
     t.test('スマホでは、スティックで歩きながら別の指で見回せる。スティックと案内が重ならない', () => withChrome([], async (c) => {
       assert.equal(await c.open(`${normal.url}?perf`, { width: 390, height: 844, mobile: true, scale: 2 }), 'ready');
       const box = (sel) => c.evaluate(`(({left,top,width,height}) => ({left,top,width,height}))(document.querySelector('${sel}').getBoundingClientRect())`);

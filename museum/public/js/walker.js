@@ -32,10 +32,20 @@ function blockAt(p, axis, next, move, colliders, radius) {
 
 const held = (keys, ...codes) => (codes.some((c) => keys.has(c)) ? 1 : 0);
 
+// スティックの倒し方を、前後の歩き（ahead）と向きの変化（turn。右が正）に分ける。どちらも -1〜1。
+// 横はその場で旋回、上下はまっすぐ、斜めは曲がりながら進む。真横・真上から少しずれた分は無視する
+export function steer({ x, y }) {
+  const len = Math.hypot(x, y);
+  if (len === 0) return { ahead: 0, turn: 0 };
+  const part = (v, ignore) => Math.sign(v) * Math.max(0, (Math.abs(v) / len - ignore) / (1 - ignore));
+  const side = part(x, 0.15);
+  return { ahead: part(y, 0.3) * len || 0, turn: side * Math.abs(side) * len || 0 }; // 斜めでは曲がりすぎないよう、2 乗で弱める
+}
+
 // キーとスティックの入力を、向いている方向に合わせた進む向き（長さ 0〜1）にする
 export function inputDir(keys, stick, yaw) {
-  const right = held(keys, 'KeyD', 'ArrowRight') - held(keys, 'KeyA', 'ArrowLeft') + stick.x;
-  const ahead = held(keys, 'KeyW', 'ArrowUp') - held(keys, 'KeyS', 'ArrowDown') + stick.y;
+  const right = held(keys, 'KeyD', 'ArrowRight') - held(keys, 'KeyA', 'ArrowLeft');
+  const ahead = held(keys, 'KeyW', 'ArrowUp') - held(keys, 'KeyS', 'ArrowDown') + steer(stick).ahead;
   const len = Math.hypot(right, ahead);
   if (len === 0) return { x: 0, z: 0 };
   const k = 1 / Math.max(1, len);

@@ -9,7 +9,7 @@ import { furnish, SIGNS } from './furnish.js';
 import { planRooms, tour, roomAt, roomSteps } from './rooms.js';
 import { createControls } from './controls.js';
 import { createQuality } from './quality.js';
-import { stepWalker, inputDir } from './walker.js';
+import { stepWalker, inputDir, steer } from './walker.js';
 import { standAt, facing, pick } from './viewing.js';
 import { findPath, createAutoWalk } from './route.js';
 import { createCaption } from './caption.js';
@@ -31,6 +31,7 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 // 仮の絵と紹介。段階3で、管理画面から登録したもの（同じ形のデータ）に替わる
 const WORKS = 'sample/works.json';
 const ARTIST = 'sample/artist.json';
+const STICK_TURN = 1.4; // スティックを真横に倒しきったときの、向きを変える速さ（ラジアン／秒）
 const SAMPLE_COUNT = 28; // 6 点の見本をくり返して、増築を除く全部の部屋を埋める
 
 function show(state, message = '') {
@@ -155,12 +156,16 @@ async function start(context) {
 
   const perf = params.has('perf') ? createPerf(renderer) : null;
   const velocity = { x: 0, z: 0 };
+  let spin = 0; // スティックで向きを変えている速さ
   let last = performance.now();
   let steps = 0;
 
   function draw(now) {
     const dt = Math.max(0, (now - last) / 1000);
     last = now;
+    const ease = 1 - Math.exp(-Math.min(dt, 0.1) * 10); // 動き出しと止まるときをなめらかに
+    spin = auto.active ? 0 : spin + (steer(controls.stick).turn * STICK_TURN - spin) * ease;
+    controls.yaw -= spin * Math.min(dt, 0.1);
     let want = inputDir(controls.keys, controls.stick, controls.yaw);
     if (auto.active) {
       const s = auto.step(pos, controls.yaw, controls.pitch, Math.min(dt, 0.1));
@@ -168,7 +173,6 @@ async function start(context) {
       controls.yaw = s.yaw;
       controls.pitch = s.pitch;
     }
-    const ease = 1 - Math.exp(-Math.min(dt, 0.1) * 10); // 歩き出しと止まるときをなめらかに
     velocity.x += (want.x - velocity.x) * ease;
     velocity.z += (want.z - velocity.z) * ease;
     const next = stepWalker(pos, velocity, dt, colliders);
