@@ -177,13 +177,45 @@ async function start(context) {
     if (calm) controls.pitch = pitch;
     else auto.go([{ ...pos }], { yaw: aimFrom(slots[i], pos, view), pitch });
   }
+  // 初めて絵の前に立ち止まると、明かりが落ち、白い紙に絵が描かれていく
+  const drawn = new Set();
+  let still = 0;    // 絵の前で止まっている秒数
+  let stage = null; // 描いている間 { i, t, sketch }
+  function finishDrawing() {
+    stage?.sketch?.finish();
+    stage = null;
+    root.classList.remove('dark', 'drawing');
+  }
+  function drawArtwork(dt) {
+    const i = caption.shown;
+    const waiting = !calm && i >= 0 && i < count && !drawn.has(i) && !auto.active && !controls.paused && Math.hypot(velocity.x, velocity.z) < 0.2;
+    still = waiting ? still + dt : 0;
+    if (still > 0.3 && hung.sharp(i)) {
+      finishDrawing();
+      drawn.add(i);
+      stage = { i, t: 0, sketch: null };
+      root.classList.add('dark', 'drawing');
+    }
+    if (!stage) return;
+    stage.t += dt;
+    if (stage.t < 0.4) return;
+    if (!stage.sketch) {
+      if (!hung.sharp(stage.i)) { finishDrawing(); return; } // 暗くなる間に、離れた部屋へ移った
+      stage.sketch = hung.sketch(stage.i);
+      root.classList.remove('dark');
+    }
+    if (stage.t > 0.75 && !stage.sketch.update(dt)) finishDrawing();
+  }
   const caption = createCaption(works, gifts, {
     onVisit: (i) => {
       visit(i);
       guide = i;
       turnedAt = performance.now();
     },
-    onTurn: (i) => visit(i, true),
+    onTurn: (i) => {
+      drawn.add(i);
+      visit(i, true);
+    },
     onGive: async (i) => {
       if (!sample) await send('PUT', 'rose', { work: works[i].id });
       if (gifts.mine >= 0) roses.set(gifts.mine, --gifts.counts[gifts.mine]);
@@ -194,6 +226,10 @@ async function start(context) {
       return sample ? '見本の絵なので、この花は記録に残りません。' : 'お気に入りの1輪を贈りました。';
     },
     onZoom: (open) => {
+      if (open) {
+        drawn.add(caption.shown); // 大きく見たあとで、白紙に戻さない
+        finishDrawing();
+      }
       controls.release();
       controls.paused = open;
     },
@@ -245,7 +281,8 @@ async function start(context) {
     if (performance.now() - turnedAt < 600) return; // 解説の長さが変わってボタンが動き、続けて押した分が館内に当たった
     const hit = pick(camera.position, ray(x, y), slots, hung.sizes, colliders);
     if (!hit) return;
-    if (hit.work === caption.shown && !auto.active) caption.open(hit.work);
+    if (stage && hit.work === stage.i) finishDrawing(); // 待たずに、すぐ描き上げる
+    else if (hit.work === caption.shown && !auto.active) caption.open(hit.work);
     else if ('work' in hit) visit(hit.work);
     else {
       const path = findPath(pos, hit.floor, colliders);
@@ -349,6 +386,7 @@ async function start(context) {
     camera.rotation.set(controls.pitch, controls.yaw, 0);
     // 自動で歩いている間は、通りすがりの絵の解説を出さない
     caption.show(auto.active ? guide : facing(pos, controls.yaw, slots, caption.shown, colliders));
+    drawArtwork(Math.min(dt, 0.1));
     if (caption.shown >= 0) root.classList.add('walked'); // 絵の前まで来られたら、操作の案内は消す
     if (cat?.root.visible && !calm) cat.update(now / 1000, Math.min(dt, 0.1), camera.position);
     roses.update(Math.min(dt, 0.1));

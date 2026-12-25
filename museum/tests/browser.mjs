@@ -89,6 +89,7 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 240000 }, async (t) 
       assert.ok(await until(async () => /2023年11月[\s\S]*コンセプト[\s\S]*込めた思い/.test(await c.evaluate('document.getElementById("caption").innerText')), 2000), '解説の中身が見えない');
       assert.equal(await c.evaluate('document.getElementById("prev").disabled'), false);
 
+      await drawnOut(c);
       await click(c, 390, 280);
       assert.equal(await c.evaluate('document.getElementById("zoom").open'), true);
       const before = await at(c);
@@ -137,6 +138,40 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 240000 }, async (t) 
       assert.deepEqual(await seen(), ['花を移す', '', ''], '前の絵から花が消えていない');
       assert.deepEqual(c.errors, []);
     })),
+    t.test('初めて絵の前に立つと、明かりが落ちて絵が描かれる。押すとすぐ描き上がり、もう一度押すと拡大する。二度は描かない', () => withChrome([], async (c) => {
+      const drawing = () => c.evaluate('document.documentElement.classList.contains("drawing")');
+      await c.open(`${normal.url}?view=art`, { width: 1000, height: 563 });
+      assert.ok(await until(drawing, 4000), '描き始めない');
+      const start = Date.now();
+      assert.ok(await until(async () => !await drawing(), 9000), '描き終わらない');
+      assert.ok(Date.now() - start > 3000, `${Date.now() - start}`);
+      await c.evaluate('document.getElementById("next").click()');
+      assert.ok(await until(drawing, 12000), '次の絵を描き始めない');
+      await sleep(1200);
+      await click(c, 390, 280);
+      assert.deepEqual([await drawing(), await c.evaluate('document.getElementById("zoom").open')], [false, false]);
+      await click(c, 390, 280);
+      assert.equal(await c.evaluate('document.getElementById("zoom").open'), true);
+      await key(c, 'Escape', 'Escape');
+      await c.evaluate('document.getElementById("prev").click()');
+      assert.ok(await until(async () => await captionTitle(c) === 'しあわせサイクリング', 12000));
+      await sleep(5000);
+      assert.equal(await drawing(), false, '見た絵をもう一度描いている');
+      assert.deepEqual(c.errors, []);
+    })),
+    t.test('描いている途中でほかの部屋へ移っても、動きを減らす設定でも、エラーは出ない', () => withChrome([], async (c) => {
+      const drawing = () => c.evaluate('document.documentElement.classList.contains("drawing")');
+      await c.open(`${normal.url}?view=art`, { width: 1000, height: 563 });
+      assert.ok(await until(drawing, 4000));
+      await sleep(1000);
+      await c.evaluate(`document.getElementById('map-open').click(); [...document.querySelectorAll('#map-sheet button')].find((b) => b.textContent.includes('第3')).click()`);
+      assert.ok(await until(async () => !await drawing(), 3000), '離れた部屋で描き続けている');
+      await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      await c.open(`${normal.url}?view=art`, { width: 1000, height: 563 });
+      await sleep(1500);
+      assert.equal(await drawing(), false);
+      assert.deepEqual(c.errors, []);
+    })),
     t.test('床を押すとそこまで歩き、なぞっただけでは歩かない', () => withChrome([], async (c) => {
       await c.open(`${normal.url}?view=entrance&perf`, { width: 1000, height: 563 });
       await sleep(700);
@@ -167,8 +202,13 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 240000 }, async (t) 
       await c.open(`${normal.url}?view=art`, { width: 844, height: 390, mobile: true, scale: 2 });
       assert.ok(await until(async () => await captionTitle(c) === 'しあわせサイクリング', 4000));
       assert.ok(await until(async () => await c.evaluate('getComputedStyle(document.querySelector(".hint")).opacity') === '0', 3000));
-      const [cap, stick] = await c.evaluate(`['#caption', '#stick'].map((s) => document.querySelector(s).getBoundingClientRect().toJSON())`);
+      const boxes = () => c.evaluate(`['#caption', '#stick', '#give'].map((s) => document.querySelector(s).getBoundingClientRect().toJSON())`);
+      const [cap, stick] = await boxes();
       assert.ok(cap.left > stick.right && cap.top >= 0 && cap.bottom <= 390, JSON.stringify(cap));
+      await c.send('Emulation.setDeviceMetricsOverride', { width: 667, height: 375, deviceScaleFactor: 2, mobile: true });
+      await sleep(300);
+      const [small, , give] = await boxes();
+      assert.ok(give.right < small.right - 10 && small.bottom <= 375, `小さい画面で、ボタンがはみ出す ${JSON.stringify([small, give])}`);
     })),
     t.test('題名しかない絵では、題名だけを出す', () => withChrome([], async (c) => {
       await c.open(`${normal.url}?view=art`, { width: 1000, height: 563 });
@@ -422,6 +462,7 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 240000 }, async (t) 
       const zoomed = () => c.evaluate('document.getElementById("zoom").open');
       await c.open(`${normal.url}?view=art`, { width: 1000, height: 563 });
       assert.ok(await until(async () => await captionTitle(c) === 'しあわせサイクリング', 4000));
+      await drawnOut(c);
       for (const clickCount of [1, 2]) {
         for (const type of ['mousePressed', 'mouseReleased']) await c.send('Input.dispatchMouseEvent', { type, x: 390, y: 280, button: 'left', clickCount });
       }
@@ -432,6 +473,7 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 240000 }, async (t) 
 
       await c.open(`${normal.url}?view=art`, { width: 390, height: 664, mobile: true, scale: 2 });
       assert.ok(await until(async () => await captionTitle(c) === 'しあわせサイクリング', 4000));
+      await drawnOut(c);
       await c.send('Input.synthesizeTapGesture', { x: 195, y: 395, duration: 60, gestureSourceType: 'touch' });
       await sleep(600);
       assert.equal(await zoomed(), true, 'タップ');
@@ -549,6 +591,13 @@ async function until(ok, ms) {
 
 // 出ている解説の題名（出ていなければ null）
 const captionTitle = (c) => c.evaluate('document.getElementById("caption")?.classList.contains("open") ? document.getElementById("caption-title").textContent : null');
+
+// 絵が描き上がるまで待つ（描いている間に絵を押すと、拡大せずに描き上がる）
+async function drawnOut(c) {
+  const drawing = () => c.evaluate('document.documentElement.classList.contains("drawing")');
+  assert.ok(await until(drawing, 4000), '描き始めない');
+  assert.ok(await until(async () => !await drawing(), 9000), '描き終わらない');
+}
 
 const loginOpen = (c) => c.evaluate('document.getElementById("login").open');
 

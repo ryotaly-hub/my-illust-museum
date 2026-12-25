@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { fitArtwork, fitPlate, frameParts, RAIL, MAT, EDGE, PLATE_H, PLATE_GAP } from './fit.js';
 import { VISIBLE_STEPS } from './rooms.js';
+import { startSketch } from './sketch.js';
 
 const PLATE_FONT = "'Plus Jakarta Sans', 'Noto Sans JP', sans-serif";
 const THUMB = 512;        // 離れた部屋の絵の、長い辺の画素
@@ -47,7 +48,7 @@ export function hangArtworks(works, slots, frame, env) {
     parts.mat.push(at(0, 0, 0.012, 0, w + 2 * MAT + 0.04, h + 2 * MAT + 0.04));
     parts.shadow.push(at(0, -0.07, 0.003, 0, outerW + 0.5, outerH + 0.5));
 
-    const item = { work, wall, probe, w, h, outerW, outerH, level: NONE, loading: null, art: null, plate: null };
+    const item = { work, wall, probe, w, h, outerW, outerH, level: NONE, shown: NONE, loading: null, art: null, plate: null, sketch: null };
     here.push(item);
     return item;
   });
@@ -73,6 +74,13 @@ export function hangArtworks(works, slots, frame, env) {
     group,
     sizes: items.map((o) => ({ w: o.outerW, h: o.outerH, below: PLATE_GAP + PLATE_H })), // 額を含む大きさ。works と同じ順
     shows: (i) => !!items[i].art, // 絵の画像が出ているか
+    sharp: (i) => items[i].shown === FULL, // 大きい画像が出ているか
+    // 白い紙から描いていく（sketch.js）。離れて画像を替えるときは、その場で描き上がる
+    sketch(i) {
+      const item = items[i];
+      item.sketch = startSketch(item.art);
+      return item.sketch;
+    },
     // steps … いる部屋から各部屋までの扉の数。いる部屋と隣の部屋の絵がそろったら完了する
     async focus(steps) {
       const soon = [];
@@ -92,6 +100,8 @@ export function hangArtworks(works, slots, frame, env) {
 function setLevel(item, level) {
   if (item.level !== level) {
     item.level = level;
+    item.sketch?.finish();
+    item.sketch = null;
     item.loading = level === NONE ? clear(item) : fill(item, level);
   }
   return item.loading;
@@ -106,6 +116,7 @@ function clear(item) {
     mesh.material.dispose();
   }
   item.art = item.plate = null;
+  item.shown = NONE;
 }
 
 async function fill(item, level) {
@@ -131,6 +142,7 @@ async function fill(item, level) {
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
   map.needsUpdate = true;
+  item.shown = level;
   if (item.art) { // 小さい画像と大きい画像の入れ替え
     item.art.material.map.dispose();
     item.art.material.map = map;

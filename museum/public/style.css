@@ -2,6 +2,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #efe9df; ove
 body { font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif; line-height: 1.7; letter-spacing: .03em; color: #3a332b; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } /* スティックの長押しで文字の選択を始めない */
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 #view:active { cursor: grabbing; }
+.dim { position: fixed; inset: 0; background: #120d08; opacity: 0; pointer-events: none; transition: opacity .35s; } /* 絵が描かれる前に、館内の明かりを落とす */
+.dark .dim { opacity: .9; }
 
 /* 読み込み中と、うまくいかなかったときの画面 */
 .cover { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.2rem; padding: 2rem; text-align: center; background: #efe9df; transition: opacity 1s, visibility 1s; }
@@ -111,7 +113,7 @@ html:not([data-state="ready"]) :is(.stick, .hint, .map-open, .caption) { visibil
 .caption-text h3 { margin: 0 0 .1rem; font-size: .78rem; font-weight: 700; letter-spacing: -.02em; color: #7a5a24; }
 .caption-text p { margin: 0 0 .9rem; font-size: .95rem; white-space: pre-line; overflow-wrap: anywhere; }
 .caption-text p:last-child { margin-bottom: 0; }
-.caption-buttons { display: flex; gap: .4rem; }
+.caption-buttons { display: flex; flex-wrap: wrap; gap: .4rem; }
 .about :is(.caption-buttons, .rose-message) { display: none; }
 .caption button, .zoom button { font: inherit; font-size: .85rem; font-weight: 700; min-height: 44px; padding: 0 .8em; border: 1px solid #c9b896; border-radius: 3px; background: none; color: #5d451c; white-space: nowrap; cursor: pointer; }
 .caption button { flex: 1; padding: 0 .2em; }
