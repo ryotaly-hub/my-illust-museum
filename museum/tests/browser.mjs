@@ -185,7 +185,7 @@ test('ブラウザでの確認', { concurrency: 6, timeout: 240000 }, async (t) 
         assert.deepEqual(await look(), ['聞く', '', false, 0]);
         await c.evaluate('document.getElementById("guide").click()');
         const [label, line] = await look();
-        assert.deepEqual([label, line], ['止める', '音声ガイド、1番。「しあわせサイクリング」。2024年5月3日の作品です。']);
+        assert.deepEqual([label, line], ['止める', '「しあわせサイクリング」。2024年5月3日の作品です。']);
         const [cap, sub, stick, map] = await c.evaluate(`['#caption', '#guide-line', '#stick', '#map-open'].map((s) => document.querySelector(s).getBoundingClientRect().toJSON())`);
         const apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
         assert.ok([cap, stick, map].every((r) => apart(r, sub)) && sub.left >= 0 && sub.right <= width && sub.bottom <= height, `${width}×${height} 字幕が重なる ${JSON.stringify([cap, sub, stick, map])}`);

@@ -27,13 +27,13 @@ const sentences = (text) => (text ?? '').match(/[^。！？!?\n]+[。！？!?]*/
 // i … 絵の番号（0 から）
 export function guideScript(work, i) {
   if (work.about) {
-    return [`音声ガイド、特別解説。この美術館の主、${work.title}。`, 'ここに並ぶすべての名画は、この人物の手から生まれました。',
+    return [`この美術館の主、${work.title}。`, 'ここに並ぶすべての名画は、この人物の手から生まれました。',
       '本人は、自らをこう語っています。', ...sentences(work.about), 'どうぞ、肖像の瞳にもご注目ください。先ほどから、あなたを見ています。'];
   }
   const date = formatDate(work.date);
   const [concept, thoughts] = [sentences(work.concept), sentences(work.thoughts)];
   return [
-    `音声ガイド、${i + 1}番。「${work.title}」。${date ? `${date}の作品です。` : '制作の時期は、いまも謎に包まれています。'}`,
+    `「${work.title}」。${date ? `${date}の作品です。` : '制作の時期は、いまも謎に包まれています。'}`,
     OPENINGS[i % OPENINGS.length],
     ...(concept.length ? ['作者はこの作品の着想を、こう語っています。', ...concept] : []),
     ...(thoughts.length ? ['そして、筆に込めた思いを、こう明かしています。', ...thoughts] : []),

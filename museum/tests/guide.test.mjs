@@ -4,9 +4,9 @@ import { guideScript, pickVoice, createGuide } from '../public/js/guide.js';
 
 const work = { title: 'ねこ', date: '2023-11', concept: '走るねこ。行き先は、ない！\nたぶん', thoughts: '笑ってほしい。' };
 
-test('台本は、番号・題名・作成日で始まり、作者の言葉をそのまま、1 文ずつはさむ', () => {
+test('台本は、題名・作成日で始まり、作者の言葉をそのまま、1 文ずつはさむ', () => {
   const lines = guideScript(work, 2);
-  assert.equal(lines[0], '音声ガイド、3番。「ねこ」。2023年11月の作品です。');
+  assert.equal(lines[0], '「ねこ」。2023年11月の作品です。');
   const at = (t) => { const i = lines.indexOf(t); assert.ok(i > 0, `${t}\n${lines.join('\n')}`); return i; };
   assert.deepEqual([at('行き先は、ない！'), at('たぶん')], [at('走るねこ。') + 1, at('走るねこ。') + 2]);
   assert.ok(at('笑ってほしい。') > at('たぶん') + 1, '込めた思いの前に、つなぎの文が入る');
