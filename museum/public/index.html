@@ -16,8 +16,29 @@
 <body>
   <canvas id="view" aria-label="Michan's Museum の館内"></canvas>
   <div class="stick" id="stick" aria-hidden="true"><span></span></div>
-  <p class="hint"><span class="hint-pc">W A S D か矢印キーで歩く　ドラッグで見回す</span><span class="hint-touch">左下の丸で歩く　画面をなぞって見回す</span></p>
+  <p class="hint"><span class="hint-pc">W A S D か矢印キーで歩く　ドラッグで見回す　絵を押すと近づく</span><span class="hint-touch">丸で歩く　なぞって見回す　絵を押すと近づく</span></p>
   <p class="perf" id="perf" hidden></p>
+  <section class="caption" id="caption" aria-label="作品の解説" inert>
+    <div aria-live="polite">
+      <h2 id="caption-title"></h2>
+      <p class="caption-date" id="caption-date"></p>
+    </div>
+    <div class="caption-text" id="caption-text"></div>
+    <div class="caption-buttons">
+      <button type="button" id="prev">前の絵</button>
+      <button type="button" id="enlarge">大きく見る</button>
+      <button type="button" id="next">次の絵</button>
+    </div>
+  </section>
+  <dialog class="zoom" id="zoom" aria-labelledby="zoom-title">
+    <img id="zoom-image" alt="">
+    <div class="zoom-bar">
+      <p id="zoom-title"></p>
+      <button type="button" id="zoom-prev">前の絵</button>
+      <button type="button" id="zoom-next">次の絵</button>
+      <button type="button" id="zoom-close">閉じる</button>
+    </div>
+  </dialog>
   <div class="cover" role="status">
     <p class="cover-name">Michan's Museum</p>
     <div class="progress"><span id="bar"></span></div>

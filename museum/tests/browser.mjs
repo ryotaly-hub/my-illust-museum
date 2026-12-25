@@ -77,6 +77,83 @@ test('ブラウザでの確認', { concurrency: true }, async (t) => {
       await c.open(normal.url, { width: 390, height: 844, mobile: true });
       assert.deepEqual(await c.evaluate(`['.stick', '.stick span', '.hint'].map((s) => getComputedStyle(document.querySelector(s)).userSelect)`), ['none', 'none', 'none']);
     })),
+    t.test('絵を押すと正面まで歩いて解説が出る。もう一度押すと絵が大きくなり、前後の絵へ移れる', () => withChrome([], async (c) => {
+      assert.equal(await c.open(`${normal.url}?view=room1&perf`, { width: 1000, height: 563 }), 'ready');
+      assert.equal(await captionTitle(c), null);
+      await click(c, 393, 293);
+      assert.ok(await until(async () => await captionTitle(c) === 'しあわせサイクリング', 9000), '解説が出ない');
+      assert.ok(await until(async () => /2024年5月3日[\s\S]*コンセプト[\s\S]*込めた思い/.test(await c.evaluate('document.getElementById("caption").innerText')), 2000), '解説の中身が見えない');
+      assert.equal(await c.evaluate('document.getElementById("prev").disabled'), true);
+
+      await click(c, 310, 280);
+      assert.equal(await c.evaluate('document.getElementById("zoom").open'), true);
+      const before = await at(c);
+      await key(c, 'KeyW', 'w', 600);
+      await key(c, 'ArrowRight', 'ArrowRight');
+      assert.equal(await c.evaluate('document.getElementById("zoom-title").textContent'), 'キリンのティータイム');
+      await key(c, 'Escape', 'Escape');
+      assert.equal(await c.evaluate('document.getElementById("zoom").open'), false);
+      assert.ok(await until(async () => await captionTitle(c) === 'キリンのティータイム', 3000), '閉じたあと、最後に見た絵の前にいない');
+      assert.notDeepEqual(await at(c), before);
+      assert.deepEqual(c.errors, []);
+    })),
+    t.test('自動で歩いている途中に自分で動かすと、自動の歩きをやめる', () => withChrome([], async (c) => {
+      await c.open(`${normal.url}?view=room1&perf`, { width: 1000, height: 563 });
+      await click(c, 393, 293);
+      await sleep(900);
+      await key(c, 'KeyS', 's', 200);
+      await sleep(1200);
+      const a = await at(c);
+      await sleep(1200);
+      assert.deepEqual(await at(c), a);
+      assert.ok(a.x > -4, `絵の前まで行ってしまった ${a.x}`);
+    })),
+    t.test('床を押すとそこまで歩き、なぞっただけでは歩かない', () => withChrome([], async (c) => {
+      await c.open(`${normal.url}?view=entrance&perf`, { width: 1000, height: 563 });
+      await sleep(700);
+      const start = await at(c);
+      await c.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 500, y: 480, button: 'left', buttons: 1, clickCount: 1 });
+      await c.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 540, y: 480, button: 'left', buttons: 1 });
+      await c.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 540, y: 480, button: 'left', clickCount: 1 });
+      await sleep(1200);
+      assert.equal((await at(c)).z, start.z);
+      await click(c, 500, 420);
+      assert.ok(await until(async () => (await at(c)).z < start.z - 1, 4000), '床を押しても歩かない');
+    })),
+    t.test('スマホの縦画面では、長い解説でもスティックと重ならず、画面に収まり、最後まで読める', () => withChrome([], async (c) => {
+      await c.open(`${normal.url}?view=art`, { width: 390, height: 844, mobile: true, scale: 2 });
+      assert.ok(await until(async () => await captionTitle(c) === 'しあわせサイクリング', 4000));
+      for (const title of ['キリンのティータイム', '朝ごはんの大行進']) {
+        await c.evaluate('document.getElementById("next").click()');
+        assert.ok(await until(async () => await captionTitle(c) === title, 12000), title);
+      }
+      const [cap, stick, text] = await c.evaluate(`['#caption', '#stick', '#caption-text'].map((s) => {
+        const e = document.querySelector(s); const r = e.getBoundingClientRect();
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, inner: e.scrollHeight, height: e.clientHeight, y: getComputedStyle(e).overflowY };
+      })`);
+      assert.ok(cap.left >= 0 && cap.right <= 390 && cap.top >= 0 && cap.bottom < stick.top, JSON.stringify(cap));
+      assert.ok(text.inner > text.height && text.height > 60 && text.y === 'auto', JSON.stringify(text));
+    })),
+    t.test('解説が出たら操作の案内を消し、横向きのスマホでも解説とスティックが重ならない', () => withChrome([], async (c) => {
+      await c.open(`${normal.url}?view=art`, { width: 844, height: 390, mobile: true, scale: 2 });
+      assert.ok(await until(async () => await captionTitle(c) === 'しあわせサイクリング', 4000));
+      assert.ok(await until(async () => await c.evaluate('getComputedStyle(document.querySelector(".hint")).opacity') === '0', 3000));
+      const [cap, stick] = await c.evaluate(`['#caption', '#stick'].map((s) => document.querySelector(s).getBoundingClientRect().toJSON())`);
+      assert.ok(cap.left > stick.right && cap.top >= 0 && cap.bottom <= 390, JSON.stringify(cap));
+    })),
+    t.test('題名しかない絵では、題名だけを出す', () => withChrome([], async (c) => {
+      await c.open(`${normal.url}?view=art`, { width: 1000, height: 563 });
+      await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      await c.open(`${normal.url}?view=art`, { width: 1000, height: 563 });
+      await until(async () => await captionTitle(c) === 'しあわせサイクリング', 4000);
+      for (let i = 0; i < 3; i++) { // 動きを減らす設定では、歩かずにすぐ移る
+        await c.evaluate('document.getElementById("next").click()');
+        await sleep(200);
+      }
+      assert.equal(await captionTitle(c), '題名だけの絵');
+      assert.equal(await c.evaluate('document.getElementById("caption-text").childElementCount'), 0);
+      assert.equal(await c.evaluate('getComputedStyle(document.getElementById("caption-date")).display'), 'none');
+    })),
     t.test('W キーで第1展示室へ歩き、押したまま画面を離れると止まる', () => withChrome([], async (c) => {
       assert.equal(await c.open(`${normal.url}?perf`), 'ready');
       await c.send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'KeyW', key: 'w' });
@@ -126,4 +203,20 @@ async function at(c) {
 async function until(ok, ms) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) if (await ok()) return true;
   return false;
+}
+
+// 出ている解説の題名（出ていなければ null）
+const captionTitle = (c) => c.evaluate('document.getElementById("caption")?.classList.contains("open") ? document.getElementById("caption-title").textContent : null');
+
+async function click(c, x, y) {
+  for (const [type, buttons] of [['mousePressed', 1], ['mouseReleased', 0]]) {
+    await c.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons, clickCount: 1 });
+  }
+}
+
+async function key(c, code, name, hold = 0) {
+  const windowsVirtualKeyCode = { Escape: 27, ArrowRight: 39 }[code];
+  await c.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', code, key: name, windowsVirtualKeyCode });
+  await sleep(hold);
+  await c.send('Input.dispatchKeyEvent', { type: 'keyUp', code, key: name, windowsVirtualKeyCode });
 }

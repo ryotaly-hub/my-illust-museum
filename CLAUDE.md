@@ -90,6 +90,8 @@ assets/               画像などの素材（中身は git 管理外）
 - **光は焼き付けてある**。ブラウザには光源がない。壁や天窓を動かしたら書き出し直す。絵と額はブラウザ側（`artworks.js`）で飾るので、絵の追加では書き出し直さなくてよい。
 - 額の寸法 `RAIL`・`CORNER`・`EDGE` は `dims.py` と `museum/public/js/fit.js` の両方にある（ずれるとテストが失敗する）。
 - `loader.js` の `patch` と `main.js` の `tonemapping` は Three.js の内部のシェーダーを一部書き換えている。three を上げたら見た目を確認する。
+- **絵を見る仕組み**: 絵か床を押すと、`route.js` の道順（壁の長方形から計算）でそこまで歩く。立つ位置・どの絵の前にいるか・押した先の判定は `viewing.js`、解説と拡大の画面は `caption.js`。解説の大きさ（`style.css` の `.caption`）を変えたら、`main.js` の `freeView` も直す。
+- 絵のデータは `{ id, title, date, concept, thoughts, image }`。`date` は `YYYY`・`YYYY-MM`・`YYYY-MM-DD`・空のどれか。今は仮の `museum/public/sample/works.json` を読む。
 - 確認用の URL: `?view=entrance|room1|art` でその地点に立つ。`?perf` で重さの目安を出す。
 - `museum/public/sample/` の絵は仮のもの。リポジトリは公開なので、本物の絵や個人情報は入れない。
 

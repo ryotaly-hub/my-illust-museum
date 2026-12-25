@@ -66,3 +66,27 @@ export function facing(pos, yaw, slots, current, colliders) {
 export function angle(a) {
   return Math.atan2(Math.sin(a), Math.cos(a));
 }
+
+// 画面を押した先。見えている絵なら { work: 番号 }、床なら { floor: { x, z } }、ほかは null。
+// direction は origin（目の位置）から押した所への向き
+export function pick(origin, direction, slots, sizes, colliders) {
+  const hit = (t) => ({ x: origin.x + direction.x * t, y: origin.y + direction.y * t, z: origin.z + direction.z * t });
+  let work = -1;
+  let nearest = Infinity;
+  sizes.forEach((size, i) => {
+    const slot = slots[i];
+    const [nx, nz] = [Math.sin(slot.yaw), Math.cos(slot.yaw)];
+    const toward = direction.x * nx + direction.z * nz;
+    if (toward >= -1e-6) return; // 裏側から
+    const t = ((slot.x - origin.x) * nx + (slot.z - origin.z) * nz) / toward;
+    if (t <= 0 || t >= nearest) return;
+    const p = hit(t);
+    const side = (p.x - slot.x) * nz - (p.z - slot.z) * nx;
+    if (Math.abs(side) > size.w / 2 || Math.abs(p.y - slot.y) > size.h / 2) return;
+    if (sees(origin, hit(t * 0.999), colliders)) [work, nearest] = [i, t];
+  });
+  if (work >= 0) return { work };
+  if (direction.y >= 0) return null;
+  const { x, z } = hit(-origin.y / direction.y);
+  return sees(origin, { x, z }, colliders) ? { floor: { x, z } } : null;
+}

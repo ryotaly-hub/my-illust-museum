@@ -29,5 +29,37 @@ body { font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif; line-height
   .hint-pc { display: none; }
   .hint-touch { display: inline; }
 }
+
+/* 絵の解説。横長の画面では右、縦長では上（下はスティックと絵のために空ける）。大きさを変えたら main.js の freeView も直す */
+.caption { --edge: 16px; position: fixed; right: calc(var(--edge) + env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); box-sizing: border-box; width: min(340px, 40vw); max-height: calc(100dvh - 2 * var(--edge)); display: flex; flex-direction: column; gap: .7rem; padding: 1.3rem 1.4rem 1.1rem; background: #fdfbf6; border-radius: 3px; box-shadow: 0 8px 30px rgba(50, 38, 22, .2); opacity: 0; visibility: hidden; transition: opacity .35s, visibility .35s; }
+.caption.open { opacity: 1; visibility: visible; }
+.caption h2 { margin: 0; font-size: 1.3rem; font-weight: 700; line-height: 1.4; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.caption-date { margin: .1rem 0 0; font-size: .85rem; color: #6f604d; }
+.caption-date:empty, .caption-text:empty { display: none; }
+.caption-text { min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.caption-text.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 2.4em), transparent); mask-image: linear-gradient(#000 calc(100% - 2.4em), transparent); }
+.caption-text h3 { margin: 0 0 .1rem; font-size: .78rem; font-weight: 700; letter-spacing: -.02em; color: #7a5a24; }
+.caption-text p { margin: 0 0 .9rem; font-size: .95rem; white-space: pre-line; overflow-wrap: anywhere; }
+.caption-text p:last-child { margin-bottom: 0; }
+.caption-buttons { display: flex; gap: .4rem; }
+.caption button, .zoom button { font: inherit; font-size: .85rem; font-weight: 700; min-height: 44px; padding: 0 .8em; border: 1px solid #c9b896; border-radius: 3px; background: none; color: #5d451c; white-space: nowrap; cursor: pointer; }
+.caption button { flex: 1; padding: 0 .2em; }
+.caption button:hover:enabled, .zoom button:hover:enabled { background: #f1e8d6; }
+.caption button:disabled, .zoom button:disabled { opacity: .35; cursor: default; }
+.caption :focus-visible, .zoom :focus-visible { outline: 3px solid #8f6b32; outline-offset: 2px; }
+
+@media (max-aspect-ratio: 1/1) {
+  .caption { --edge: 8px; left: 50%; right: auto; top: calc(var(--edge) + env(safe-area-inset-top)); transform: translateX(-50%); width: min(560px, 100vw - 2 * var(--edge)); max-height: 33dvh; gap: .45rem; padding: .9rem 1.1rem .8rem; }
+  .perf:not([hidden]) ~ .caption { --edge: 8px; top: calc(60px + env(safe-area-inset-top)); }
+}
+
+/* 絵だけを大きく */
+.zoom { box-sizing: border-box; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; padding: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); background: #efe9df; color: inherit; }
+.zoom[open] { display: flex; flex-direction: column; gap: 12px; }
+.zoom img { flex: 1; min-height: 0; width: 100%; object-fit: contain; cursor: zoom-out; }
+.zoom-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .4rem; }
+.zoom-bar p { flex: 1 1 10em; margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .zoom-bar p { flex-basis: 100%; } .zoom-bar button { flex: 1; } }
+
 .perf { position: fixed; left: 8px; top: calc(8px + env(safe-area-inset-top)); margin: 0; padding: .2em .8em; background: rgba(20, 16, 10, .72); color: #fff; font-size: .75rem; }
-@media (prefers-reduced-motion: reduce) { .cover, .hint { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .cover, .hint, .caption { transition: none; } }

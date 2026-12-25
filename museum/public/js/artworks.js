@@ -5,6 +5,7 @@ import { fitArtwork, frameParts, RAIL, MAT, EDGE } from './fit.js';
 
 export async function hangArtworks(works, slots, frame, env, exposure) {
   const group = new THREE.Group();
+  const sizes = []; // 額を含む大きさ。works と同じ順
   const loader = new THREE.TextureLoader();
   const parts = { corner: [], edge: [], lamp: [], lamp_glow: [] };
   const matBoard = new THREE.MeshBasicMaterial({ color: 0xf1ece2, toneMapped: false });
@@ -16,6 +17,7 @@ export async function hangArtworks(works, slots, frame, env, exposure) {
     const { w, h } = fitArtwork(texture?.image.width, texture?.image.height, slot.maxW, slot.maxH);
     const outerW = w + 2 * (RAIL + MAT);
     const outerH = h + 2 * (RAIL + MAT);
+    sizes[i] = { w: outerW, h: outerH };
 
     const wall = new THREE.Group();
     wall.position.set(slot.x, slot.y, slot.z);
@@ -63,7 +65,7 @@ export async function hangArtworks(works, slots, frame, env, exposure) {
     mesh.frustumCulled = false;
     group.add(mesh);
   }
-  return group;
+  return { group, sizes };
 }
 
 function plane(w, h, material, z) {

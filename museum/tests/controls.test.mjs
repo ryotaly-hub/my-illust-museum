@@ -93,3 +93,38 @@ for (const [name, frames, expected] of [
     assert.equal(q.ratio, expected);
   });
 }
+
+test('短く押したら「押した」、なぞったら見回しとして扱う。右ボタンでは何もしない', () => {
+  const s = setup();
+  const taps = [];
+  let inputs = 0;
+  s.c.onTap = (x, y) => taps.push([x, y]);
+  s.c.onInput = () => { inputs += 1; };
+  const press = (x, to, button = 0) => {
+    s.fire(s.canvas, 'pointerdown', { pointerId: 1, clientX: x, clientY: 50, button });
+    s.fire(s.canvas, 'pointermove', { pointerId: 1, clientX: to, clientY: 50, buttons: 1 });
+    s.fire(s.canvas, 'pointerup', { pointerId: 1, clientX: to, clientY: 50, button });
+  };
+  press(100, 103);
+  assert.deepEqual([taps, inputs], [[[103, 50]], 0]);
+  press(100, 160);
+  assert.equal(taps.length, 1);
+  assert.equal(inputs, 1);
+  const { yaw } = s.c;
+  press(100, 160, 2);
+  assert.deepEqual([taps.length, s.c.yaw], [1, yaw]);
+});
+
+test('ボタンを離した合図が届かなくても、視点がマウスに付いてこない', () => {
+  const s = setup();
+  s.fire(s.canvas, 'pointerdown', { pointerId: 1, clientX: 100, clientY: 50, button: 0, pointerType: 'mouse' });
+  s.fire(s.canvas, 'pointermove', { pointerId: 1, clientX: 300, clientY: 50, buttons: 0, pointerType: 'mouse' });
+  assert.equal(s.c.yaw, 0);
+});
+
+test('拡大中は、キーで館内を歩かない', () => {
+  const s = setup();
+  s.c.paused = true;
+  s.fire(s.win, 'keydown', { code: 'KeyW' });
+  assert.equal(s.c.keys.size, 0);
+});

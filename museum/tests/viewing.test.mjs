@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { formatDate, captionOf, standAt, facing } from '../public/js/viewing.js';
+import { formatDate, captionOf, standAt, facing, pick } from '../public/js/viewing.js';
 
 const layout = JSON.parse(readFileSync(new URL('../public/models/layout.json', import.meta.url)));
 
@@ -73,4 +73,19 @@ test('壁の向こうの絵の前にいるとは判断しない', () => {
   const wall = { minX: -5, maxX: 5, minZ: 1, maxZ: 1.3 };
   assert.equal(facing({ x: 0, z: 3 }, 0, [slot], -1, [wall]), -1);
   assert.equal(facing({ x: 0, z: 3 }, 0, [slot], -1, [{ ...wall, low: true }]), 0);
+});
+
+test('押した先が絵か床かを見分ける。壁の向こうは押せない', () => {
+  const { slots, colliders, eye } = layout;
+  const sizes = slots.map((s) => ({ w: s.maxW, h: s.maxH }));
+  const press = (from, to) => pick({ x: from.x, y: eye, z: from.z }, { x: to.x - from.x, y: to.y - eye, z: to.z - from.z }, slots, sizes, colliders);
+  const middle = { x: -5, z: -8 };
+  slots.forEach((slot, i) => assert.deepEqual(press(middle, slot), { work: i }, slot.id));
+  const floor = press(middle, { x: -2, y: 0, z: -9 }).floor;
+  assert.ok(Math.hypot(floor.x + 2, floor.z + 9) < 1e-6);
+  assert.equal(press(middle, { x: -5, y: 4.9, z: -13 }), null);        // 壁の上のほう
+  assert.equal(press({ x: 3, z: -3 }, { x: 3, y: 0, z: -9 }), null);   // 壁の向こうの床
+  assert.equal(press({ x: 0, z: -9 }, { x: 0, y: 0, z: -16 }), null);  // ガラスの向こうの床
+  assert.equal(press({ x: 3, z: -3 }, slots[0]), null);                // 壁の向こうの絵
+  assert.deepEqual(press({ x: 3, z: -3 }, slots[4]), { work: 4 });     // 扉枠ごしに見える絵
 });

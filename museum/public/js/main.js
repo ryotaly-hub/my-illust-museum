@@ -7,6 +7,9 @@ import { hangArtworks } from './artworks.js';
 import { createControls } from './controls.js';
 import { createQuality } from './quality.js';
 import { stepWalker, inputDir } from './walker.js';
+import { standAt, facing, pick } from './viewing.js';
+import { findPath, createAutoWalk } from './route.js';
+import { createCaption } from './caption.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -22,8 +25,8 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
     return clamp(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.10), 0.0, 1.0);
   }`);
 
-// 仮の絵。本物は段階3で、管理画面から登録したものに替わる
-const SAMPLES = [1, 2, 3, 1, 3, 2].map((n) => ({ image: `sample/${n}.webp` }));
+// 仮の絵。段階3で、管理画面から登録したもの（同じ形のデータ）に替わる
+const WORKS = 'sample/works.json';
 
 function show(state, message = '') {
   root.dataset.state = state;
@@ -52,10 +55,15 @@ async function start(context) {
     show('error', '表示が途切れました。もう一度読み込んでください。');
   });
 
-  const { group, layout, frame, env } = await loadMuseum(renderer, (p) => { $('bar').style.width = `${p * 100}%`; });
+  const [{ group, layout, frame, env }, allWorks] = await Promise.all([
+    loadMuseum(renderer, (p) => { $('bar').style.width = `${p * 100}%`; }),
+    fetch(WORKS).then((r) => { if (!r.ok) throw new Error(`${WORKS}: ${r.status}`); return r.json(); }),
+  ]);
+  const works = allWorks.slice(0, layout.slots.length);
   renderer.toneMappingExposure = layout.exposure;
   scene.background = new THREE.Color(0.88, 0.98, 1.15);
-  scene.add(group, await hangArtworks(SAMPLES, layout.slots, frame, env.room1, layout.exposure));
+  const hung = await hangArtworks(works, layout.slots, frame, env.room1, layout.exposure);
+  scene.add(group, hung.group);
   if (context.isContextLost()) return; // 読み込み中に失われた。エラーの画面を出したままにする
 
   const controls = createControls(canvas, { stickEl: $('stick') });
@@ -75,6 +83,57 @@ async function start(context) {
   addEventListener('resize', resize);
   resize();
 
+  // 絵を見る：押すと正面まで歩き、解説を出す。その絵をもう一度押すと拡大する
+  const slots = layout.slots.slice(0, works.length);
+  const auto = createAutoWalk();
+  // 解説と操作の丸でふさがる割合。style.css の .caption の大きさに合わせる
+  function freeView() {
+    const tall = camera.aspect < 1;
+    const touch = matchMedia('(pointer: coarse)').matches;
+    return {
+      fov: camera.fov, aspect: camera.aspect,
+      left: !tall && touch ? 150 / innerWidth : 0,
+      right: tall ? 0 : (Math.min(340, innerWidth * 0.4) + 24) / innerWidth,
+      top: tall ? 0.35 : 0,
+      bottom: tall && touch ? 0.2 : 0,
+    };
+  }
+  function visit(i, jump = calm) {
+    const end = standAt(slots[i], hung.sizes[i], freeView(), layout.eye);
+    const path = findPath(pos, end, layout.colliders);
+    if (!path) return;
+    controls.release();
+    if (!jump) {
+      auto.go(path, end);
+      return;
+    }
+    auto.cancel();
+    pos = path.at(-1);
+    velocity.x = velocity.z = 0;
+    controls.yaw = end.yaw;
+    controls.pitch = end.pitch;
+  }
+  const caption = createCaption(works, {
+    onVisit: visit,
+    onTurn: (i) => visit(i, true),
+    onZoom: (open) => {
+      controls.release();
+      controls.paused = open;
+    },
+  });
+  controls.onInput = () => auto.cancel();
+  controls.onTap = (x, y) => {
+    const d = new THREE.Vector3((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, 0.5).unproject(camera).sub(camera.position);
+    const hit = pick(camera.position, d, slots, hung.sizes, layout.colliders);
+    if (!hit) return;
+    if (hit.work === caption.shown && !auto.active) caption.open(hit.work);
+    else if ('work' in hit) visit(hit.work);
+    else {
+      const path = findPath(pos, hit.floor, layout.colliders);
+      if (path) auto.go(path);
+    }
+  };
+
   const perf = params.has('perf') ? createPerf(renderer) : null;
   const velocity = { x: 0, z: 0 };
   let last = performance.now();
@@ -83,7 +142,13 @@ async function start(context) {
   function draw(now) {
     const dt = Math.max(0, (now - last) / 1000);
     last = now;
-    const want = inputDir(controls.keys, controls.stick, controls.yaw);
+    let want = inputDir(controls.keys, controls.stick, controls.yaw);
+    if (auto.active) {
+      const s = auto.step(pos, controls.yaw, controls.pitch, Math.min(dt, 0.1));
+      want = s.dir;
+      controls.yaw = s.yaw;
+      controls.pitch = s.pitch;
+    }
     const ease = 1 - Math.exp(-Math.min(dt, 0.1) * 10); // 歩き出しと止まるときをなめらかに
     velocity.x += (want.x - velocity.x) * ease;
     velocity.z += (want.z - velocity.z) * ease;
@@ -95,6 +160,9 @@ async function start(context) {
     const bob = calm ? 0 : Math.sin(steps * 4.2) * 0.012 * Math.min(1, Math.hypot(velocity.x, velocity.z));
     camera.position.set(pos.x, layout.eye + bob, pos.z);
     camera.rotation.set(controls.pitch, controls.yaw, 0);
+    // 自動で歩いている間は、通りすがりの絵の解説を出さない
+    caption.show(auto.active ? -1 : facing(pos, controls.yaw, slots, caption.shown, layout.colliders));
+    if (caption.shown >= 0) root.classList.add('walked'); // 絵の前まで来られたら、操作の案内は消す
     renderer.render(scene, camera);
     if (quality.tick(dt)) resize();
     perf?.(dt, quality.ratio, pos, controls.yaw);
