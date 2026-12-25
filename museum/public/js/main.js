@@ -91,12 +91,12 @@ async function start(context) {
   if (context.isContextLost()) return;
   const intro = outside && createOpening({ renderer, scene, camera, outside, layout, onTick: (dt) => { if (quality.tick(dt)) resize(); } });
 
-  const [{ group, frame, env, addAnnexes }, { live, works: shown, artist }, pet] = await Promise.all([
+  const [{ group, frame, env, addAnnexes }, { live, sample, works: shown, artist }, pet] = await Promise.all([
     loadMuseum(renderer, layout, intro ? intro.progress : bar),
     exhibits({ sample: params.has('works') }),
     loadCat().catch((err) => { console.warn(err); return null; }), // 猫がいなくても、見学はできる
   ]);
-  const count = live ? shown.length : params.has('works') ? Math.min(200, Math.max(0, Math.floor(Number(params.get('works'))) || 0)) : SAMPLE_COUNT;
+  const count = live && !sample ? shown.length : params.has('works') ? Math.min(200, Math.max(0, Math.floor(Number(params.get('works'))) || 0)) : SAMPLE_COUNT;
   const works = [...Array.from({ length: count }, (_, i) => shown[i % shown.length]), artist];
   const plan = planRooms(layout, count);
   const { colliders } = plan;
@@ -394,7 +394,6 @@ function createOpening({ renderer, scene, camera, outside, layout, onTick }) {
       inside.visible = true;
       outside.dispose();
       renderer.toneMappingExposure = layout.exposure;
-      $('light').style.opacity = '';
       for (const o of innerDoor) o.visible = true;
     },
   };
@@ -414,7 +413,6 @@ function createOpening({ renderer, scene, camera, outside, layout, onTick }) {
         look(s);
         for (const [leaf, turn] of leaves) leaf.rotation.y = turn * s.door * 1.5;
         inside.visible = s.door > 0; // 閉じている間は、壁の上に天窓がはみ出して見えるので出さない
-        $('light').style.opacity = s.glow;
         renderer.render(scene, camera);
         onTick(dt);
         if (s.done) resolve();

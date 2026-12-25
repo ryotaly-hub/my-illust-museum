@@ -71,7 +71,7 @@
 - [ ] `cp .env.example .env` を実行し、`.env` に秘密情報の値を設定する
 - [ ] `gh secret set API_KEY` で GitHub Secrets に API_KEY を登録する
 
-## 3D 美術館（作り替え中・未公開）
+## 3D 美術館（作り替え中）
 
 ```bash
 npm run museum:password   # 初回だけ。管理画面のパスワードを決める

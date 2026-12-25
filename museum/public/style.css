@@ -30,7 +30,7 @@ body { font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif; line-height
 .skip { right: calc(16px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); visibility: hidden; }
 [data-state="entering"] .skip { visibility: visible; }
 :is(.outside button, .skip, .map-open):focus-visible { outline: 3px solid #8f6b32; outline-offset: 3px; }
-/* 敷居であふれる光と、館内図で移るときの切り替え */
+/* 館内図で移るときの切り替え */
 .light { position: fixed; inset: 0; background: #fffaf0; opacity: 0; pointer-events: none; }
 [data-state="ready"] .light { transition: opacity .3s; }
 .light.on { opacity: 1; }

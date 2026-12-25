@@ -18,3 +18,4 @@ __pycache__/
 # 手元の Cloudflare（データと秘密の値）
 .wrangler/
 .dev.vars
+worker/wrangler.public.json

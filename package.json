@@ -11,6 +11,7 @@
     "pages": "node scripts/publish-pages.js",
     "museum": "cd worker && wrangler d1 execute museum --local --file schema.sql && wrangler dev --ip 0.0.0.0 --port 3002",
     "museum:password": "node worker/set-password.mjs",
+    "museum:publish": "node worker/publish.mjs",
     "test:worker": "node --test worker/test.mjs",
     "test:admin": "node --test museum/tests/admin.mjs"
   },

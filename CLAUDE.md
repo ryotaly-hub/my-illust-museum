@@ -109,10 +109,12 @@ assets/               画像などの素材（中身は git 管理外）
 
 ## 3D 美術館のサーバーと管理画面（worker/）
 
-Cloudflare Workers 版。作品情報は D1、画像は Workers KV。**まだ公開していない**（公開は段階5。今の Express 版はそれまで残す）。
+Cloudflare Workers 版。作品情報は D1、画像は Workers KV。今の Express 版は段階5まで残す。
 
 - **起動**: `npm run museum` → http://localhost:3002/ （管理画面は `/admin`）。データは `worker/.wrangler/`、秘密の値は `worker/.dev.vars` に入る（どちらも git 管理外）。3001 の `/museum/` はサーバーなしの見本。
-- **パスワードの設定・忘れたとき**: `npm run museum:password`
+- **公開（更新）**: `npm run museum:publish`。アドレスになる名前・D1 と KV の番号・署名用の秘密の値は `.env` にだけ置く。リポジトリは公開なので、アドレスを README やコミットに書かない。
+- **パスワードの設定・忘れたとき**: `npm run museum:password`（手元）、`npm run museum:password -- --remote`（公開している方）
+- 絵が 1 点も登録されていない間は、見本の絵を飾る。
 - **テスト**: `npm run test:worker`（API。空のデータで動かす）、`npm run test:admin`（管理画面を手元の Chrome で操作する）。Chrome を使うテスト（`test:admin` と `test:museum:browser`）は同時に動かさない（応答が止まって失敗する）
 - **無料枠の計算時間は 1 回 10 ミリ秒**。サーバーでは画像を開かない。補正・縮小・控えの組み立てはブラウザ側（`paper.js`・`picture.js`・`retouch.js`・`backup.js`）。
 - 作品の登録も編集も `PUT /api/works/:id`。id はブラウザが作るので、送り直しても二重に増えない。画像は先に `POST /api/images` で送り、登録に使われないまま 1 日たった物は、管理画面を開いたときに少しずつ消す（`uploads` の表）。

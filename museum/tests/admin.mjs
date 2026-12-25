@@ -83,6 +83,12 @@ test('管理画面', async (t) => {
     assert.match(await run(`return $('list-message').textContent`), /まだ絵がありません/);
   });
 
+  await t.test('まだ 1 点もないうちは、一覧に見本の絵が出る', async () => {
+    const { exhibits } = await run(`const { exhibits } = await import('/js/api.js'); const r = await exhibits(); return { exhibits: [r.live, r.sample, r.works.length] }`);
+    assert.deepEqual(exhibits, [true, true, 6]);
+    assert.equal((await museum()).works.length, 0);
+  });
+
   await t.test('写真を選ぶと紙の四隅を見つけ、白く直して展示できる', async () => {
     await press('add');
     await choose('file', join(dir, 'a.png'));

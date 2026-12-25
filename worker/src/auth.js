@@ -3,7 +3,7 @@
 const DAYS = 30;
 const LIMIT = 5;                    // 続けてこの数だけ間違えたら
 const WAIT = 15 * 60 * 1000;        // この間は受け付けない
-const ITERATIONS = 20000;           // 計算時間が 1 回 10 ミリ秒の無料枠に収まる強さ。SESSION_SECRET も混ぜるので、データベースだけ漏れても総当たりできない
+const ITERATIONS = 6000;            // パスワードの変更では 2 回計算しても、1 回 10 ミリ秒の無料枠に収まる強さ（20000 では 1 回 5〜8 ミリ秒だった）。SESSION_SECRET も混ぜるので、データベースだけ漏れても総当たりできない
 
 const text = new TextEncoder();
 const hex = (buffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, '0')).join('');

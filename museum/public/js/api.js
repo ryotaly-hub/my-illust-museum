@@ -21,7 +21,7 @@ export async function send(method, path, body) {
   return data;
 }
 
-// 飾る絵とみっちゃんの紹介。サーバーのない確認用の配信（404）では、見本を使う
+// 飾る絵とみっちゃんの紹介。最初の 1 点が登録されるまでと、サーバーのない確認用の配信（404）では、見本の絵を飾る（sample が true）
 export async function exhibits({ sample = false } = {}) {
   const get = async (url) => {
     const res = await fetch(url);
@@ -30,7 +30,6 @@ export async function exhibits({ sample = false } = {}) {
     return res.json();
   };
   const [live, portrait] = await Promise.all([sample ? null : get('api/museum'), get('sample/artist.json')]); // 肖像の画像は、まだ見本のまま
-  return live
-    ? { live: true, works: live.works, artist: { ...portrait, ...live.artist } }
-    : { live: false, works: await get('sample/works.json'), artist: portrait };
+  const empty = !live?.works.length;
+  return { live: !!live, sample: empty, works: empty ? await get('sample/works.json') : live.works, artist: { ...portrait, ...live?.artist } };
 }
