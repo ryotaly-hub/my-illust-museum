@@ -70,3 +70,14 @@
 
 - [ ] `cp .env.example .env` を実行し、`.env` に秘密情報の値を設定する
 - [ ] `gh secret set API_KEY` で GitHub Secrets に API_KEY を登録する
+
+## 3D 美術館（作り替え中・未公開）
+
+```bash
+npm run museum:password   # 初回だけ。管理画面のパスワードを決める
+npm run museum            # http://localhost:3002/ （管理画面は /admin）
+```
+
+- 絵の追加・編集・並べ替えは管理画面で行う。入口は `/admin` か、館内のみっちゃんの肖像。
+- 写真の紙の四隅を自動で見つけ、傾きを直して紙を白くする。元の写真も残るので、あとからやり直せる。
+- データはこの Mac の `worker/.wrangler/` に入る（git 管理外）。控えは管理画面の「控えを取る・戻す」で取る。

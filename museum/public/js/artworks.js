@@ -12,7 +12,7 @@ const NONE = 0;
 const SMALL = 1;
 const FULL = 2;
 
-// works … { title, image, width, height }。slots と同じ順
+// works … { title, image, width, height, thumb（小さい画像。なくてもよい） }。slots と同じ順
 export function hangArtworks(works, slots, frame, env) {
   const group = new THREE.Group();
   const rooms = new Map();
@@ -118,7 +118,7 @@ async function fill(item, level) {
   let source = work.note && noteCanvas(work.note, w, h);
   if (!source) {
     const image = new Image();
-    image.src = work.image;
+    image.src = (level === SMALL && work.thumb) || work.image;
     try {
       await image.decode();
     } catch {

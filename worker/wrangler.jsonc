@@ -1,0 +1,13 @@
+// Cloudflare Workers 版の設定。手元で動かす: npm run museum（データは worker/.wrangler/ に入り、ネットには出ない）
+{
+  "name": "michans-museum",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "send_metrics": false,
+  // 画面は museum/public/ をそのまま配る。Worker を通すのは API と、登録した画像だけ
+  "assets": { "directory": "../museum/public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/images/*"] },
+  // 番号は手元用の仮のもの。公開するときに本物を作って入れ替える
+  "d1_databases": [{ "binding": "DB", "database_name": "museum", "database_id": "00000000-0000-0000-0000-000000000000" }],
+  "kv_namespaces": [{ "binding": "IMAGES", "id": "00000000000000000000000000000000" }]
+  // 秘密の値: SESSION_SECRET（手元では worker/.dev.vars。set-password.mjs が作る）
+}

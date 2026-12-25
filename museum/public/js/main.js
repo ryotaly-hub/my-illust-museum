@@ -16,6 +16,7 @@ import { findPath, createAutoWalk } from './route.js';
 import { createCaption } from './caption.js';
 import { createMap } from './map.js';
 import { createEyes, createSpinner, TURNS } from './eyes.js';
+import { exhibits, send } from './api.js';
 import { opening, DURATION } from './opening.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,12 +33,9 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
     return clamp(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.10), 0.0, 1.0);
   }`);
 
-// 仮の絵と紹介。段階3で、管理画面から登録したもの（同じ形のデータ）に替わる
-const WORKS = 'sample/works.json';
-const ARTIST = 'sample/artist.json';
 const STICK_TURN = 1.4; // スティックを真横に倒しきったときの、向きを変える速さ（ラジアン／秒）
 const ENTERED = 'museum-entered'; // 同じタブで入館したことがある印
-const SAMPLE_COUNT = 28; // 6 点の見本をくり返して、増築を除く全部の部屋を埋める
+const SAMPLE_COUNT = 28; // サーバーがないときは、6 点の見本をくり返して、増築を除く全部の部屋を埋める
 
 function show(state, message = '') {
   if (root.dataset.state === 'error') return; // やり直しのボタンを、あとから終わった準備で消さない
@@ -93,14 +91,13 @@ async function start(context) {
   if (context.isContextLost()) return;
   const intro = outside && createOpening({ renderer, scene, camera, outside, layout, onTick: (dt) => { if (quality.tick(dt)) resize(); } });
 
-  const [{ group, frame, env, addAnnexes }, samples, artist, pet] = await Promise.all([
+  const [{ group, frame, env, addAnnexes }, { live, works: shown, artist }, pet] = await Promise.all([
     loadMuseum(renderer, layout, intro ? intro.progress : bar),
-    json(WORKS),
-    json(ARTIST),
+    exhibits({ sample: params.has('works') }),
     loadCat().catch((err) => { console.warn(err); return null; }), // 猫がいなくても、見学はできる
   ]);
-  const count = params.has('works') ? Math.min(200, Math.max(0, Math.floor(Number(params.get('works'))) || 0)) : SAMPLE_COUNT;
-  const works = [...Array.from({ length: count }, (_, i) => samples[i % samples.length]), artist];
+  const count = live ? shown.length : params.has('works') ? Math.min(200, Math.max(0, Math.floor(Number(params.get('works'))) || 0)) : SAMPLE_COUNT;
+  const works = [...Array.from({ length: count }, (_, i) => shown[i % shown.length]), artist];
   const plan = planRooms(layout, count);
   const { colliders } = plan;
   const slots = [...plan.slots.slice(0, count), layout.portrait]; // works と同じ順。最後がみっちゃんの紹介
@@ -251,7 +248,8 @@ async function start(context) {
     eyes.dizzy = true;
     controls.release();
     controls.paused = true;
-    setTimeout(() => login.showModal(), calm ? 0 : 1300);
+    const known = fetch('api/admin').then((r) => r.ok, () => false); // 前のログインが続いていれば、聞かずに通す
+    setTimeout(async () => { if (await known) location.href = 'admin'; else login.showModal(); }, calm ? 0 : 1300);
   };
   addEventListener('pointerdown', follow);
   addEventListener('pointermove', follow);
@@ -265,10 +263,17 @@ async function start(context) {
     controls.paused = false;
   });
   $('login-close').addEventListener('click', () => login.close());
-  $('login-form').addEventListener('submit', (e) => { // 段階3で、サーバーでの照合につなぐ
+  $('login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
+    const password = $('login-password').value;
     $('login-form').reset();
-    $('login-message').textContent = 'ログインの仕組みは、まだ準備中です。';
+    $('login-message').textContent = '確かめています…';
+    try {
+      await send('POST', 'login', { password });
+      location.href = 'admin';
+    } catch (err) {
+      $('login-message').textContent = live ? err.message : 'ここは見本の美術館なので、ログインできません。';
+    }
   });
   // 瞳の見る先。カーソルも指もなければ、見ている人のほうを向く
   const gaze = () => {

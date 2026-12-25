@@ -37,6 +37,7 @@ public/admin.js       作品の登録画面（歯車 → パスワード → 登
 public/icons/gear.webp 歯車アイコン（generate-illustration で生成）
 public/frames/        額の画像（portrait-1〜5 / landscape-1〜5 の .webp）と frames.json（画像サイズと窓までの太さ = slice [上,右,下,左]）
 museum/               3D 美術館（作り替え中の試作。下の「3D 美術館」の節）
+worker/               3D 美術館のサーバー（Cloudflare Workers。下の節）
 scripts/vendor-three.js Three.js の使うファイルだけを museum/public/vendor/ に写す（three を上げたら実行）
 test.sh               curl ベースの API テスト
 docs/                 仕様・メモ・参考資料（中身は git 管理外）
@@ -101,10 +102,24 @@ assets/               画像などの素材（中身は git 管理外）
 - **みっちゃんの間の黒猫**: 形と骨は `blender/cat.py`（`--only cat` で数秒）、毛並み・動き・表示の切り替えは `cat.js`、位置は `dims.py` の `CAT` と `CAT_BOX`（変えたら `--only layout`）。来館者を見る・よそ見・しっぽ・耳を動かし、動きを減らす設定では止める。読めなくても入館できる。
 - **館内図**（`map.js`）: 部屋の並びは `layout.json` と `planRooms` から作るので、間取りや部屋の数が変わっても直さなくてよい。
 - **左下のスティック**（パソコンでも出る）: 横はその場で旋回、上下は前後、斜めは曲がりながら進む（`walker.js` の `steer`）。キーボードの A・D・左右の矢印キーは横歩き。
-- 絵のデータは `{ id, title, date, concept, thoughts, image, width, height }`（`width`・`height` は画像の画素数。読み込む前に額の大きさを決めるため）。みっちゃんの紹介は `sample/artist.json`。`date` は `YYYY`・`YYYY-MM`・`YYYY-MM-DD`・空のどれか。今は仮の `museum/public/sample/works.json` を読む。
+- 絵のデータは `{ id, title, date, concept, thoughts, image, width, height }`（`width`・`height` は画像の画素数。読み込む前に額の大きさを決めるため）。みっちゃんの紹介は `sample/artist.json`。`date` は `YYYY`・`YYYY-MM`・`YYYY-MM-DD`・空のどれか。サーバー（`worker/`）があれば `api/museum` から、なければ（404）見本の `museum/public/sample/` から読む（`api.js` の `exhibits`）。`thumb` は離れた部屋で使う小さい画像。
 - 確認用の URL: `?view=entrance|room1〜room4|court|small|michan|annex|art` でその地点に立つ。`?works=数` で飾る絵の数を変える（仮の絵のくり返し。何も付けないと 28 点）。`?perf` で重さの目安を出す。
-- **肖像の目とログインの入口**（`eyes.js`）: 瞳はカーソルや指を追う。肖像の正面で、顔の中心（両目の間）のまわりを 10 周すると目を回し、ログインの画面（`#login`）が出る。隠し扉であって鍵ではない（照合は段階3でサーバーにつなぐ。今は「準備中」と出るだけ）。肖像の画像は瞳を消したものを使い、`artist.json` の `eyes`（目の中心と半径）と `pupil`（瞳の画像と半径）で重ねる。どれも絵の横幅を 1 とした、左上からの値。`eyes` がなければ、ふつうの絵として飾る。
+- **肖像の目とログインの入口**（`eyes.js`）: 瞳はカーソルや指を追う。肖像の正面で、顔の中心（両目の間）のまわりを 10 周すると目を回し、ログインの画面（`#login`）が出る。隠し扉であって鍵ではない（鍵はサーバーが確かめるパスワード）。ログインが続いていれば、聞かずに管理画面へ移る。肖像の画像は瞳を消したものを使い、`artist.json` の `eyes`（目の中心と半径）と `pupil`（瞳の画像と半径）で重ねる。どれも絵の横幅を 1 とした、左上からの値。`eyes` がなければ、ふつうの絵として飾る。
 - `museum/public/sample/` の絵は仮のもの。リポジトリは公開なので、本物の絵や個人情報は入れない。
+
+## 3D 美術館のサーバーと管理画面（worker/）
+
+Cloudflare Workers 版。作品情報は D1、画像は Workers KV。**まだ公開していない**（公開は段階5。今の Express 版はそれまで残す）。
+
+- **起動**: `npm run museum` → http://localhost:3002/ （管理画面は `/admin`）。データは `worker/.wrangler/`、秘密の値は `worker/.dev.vars` に入る（どちらも git 管理外）。3001 の `/museum/` はサーバーなしの見本。
+- **パスワードの設定・忘れたとき**: `npm run museum:password`
+- **テスト**: `npm run test:worker`（API。空のデータで動かす）、`npm run test:admin`（管理画面を手元の Chrome で操作する）。Chrome を使うテスト（`test:admin` と `test:museum:browser`）は同時に動かさない（応答が止まって失敗する）
+- **無料枠の計算時間は 1 回 10 ミリ秒**。サーバーでは画像を開かない。補正・縮小・控えの組み立てはブラウザ側（`paper.js`・`picture.js`・`retouch.js`・`backup.js`）。
+- 作品の登録も編集も `PUT /api/works/:id`。id はブラウザが作るので、送り直しても二重に増えない。画像は先に `POST /api/images` で送り、登録に使われないまま 1 日たった物は、管理画面を開いたときに少しずつ消す（`uploads` の表）。
+- 画像の名前は `full-`・`thumb-`・`original-` で始まる。`original-`（補正する前の写真）はログインした人だけが見られる。保存前に必ず描き直すので、撮った場所などの情報は残らない。
+- **紙の補正**（`paper.js`）: 四隅は「明るさ」と「色の薄さ」の 2 通りで探し、端らしいほうを使う。白くする処理は、色の付いた所を白へ寄せない（サインペンの淡い色を消さないため）。濃い影は塗った所と区別できないので残る。強さは `LEVELS`。本物の写真が届いたら調整する。
+- 決まりごと（題名の長さ、作成日の形、入れる位置）は `museum/public/js/works.js` にあり、画面とサーバーの両方で使う。
+- `museum/public/list.html` は、3D が動かない機種向けの絵と解説の一覧。
 
 ## 資料の保存場所
 

@@ -5,10 +5,14 @@
   "main": "index.js",
   "scripts": {
     "start": "node --env-file-if-exists=.env index.js",
-    "test": "bash test.sh && npm run test:museum",
+    "test": "bash test.sh && npm run test:museum && npm run test:worker",
     "test:museum": "node --test \"museum/tests/*.test.mjs\"",
     "test:museum:browser": "node museum/tests/browser.mjs",
-    "pages": "node scripts/publish-pages.js"
+    "pages": "node scripts/publish-pages.js",
+    "museum": "cd worker && wrangler d1 execute museum --local --file schema.sql && wrangler dev --ip 0.0.0.0 --port 3002",
+    "museum:password": "node worker/set-password.mjs",
+    "test:worker": "node --test worker/test.mjs",
+    "test:admin": "node --test museum/tests/admin.mjs"
   },
   "keywords": [],
   "author": "",
@@ -17,5 +21,8 @@
   "dependencies": {
     "express": "^5.2.1",
     "three": "0.188.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
   }
 }

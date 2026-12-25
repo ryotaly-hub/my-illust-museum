@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>作品の管理 | Michan's Museum</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=Plus+Jakarta+Sans:wght@400;700&display=swap">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <header class="top">
+    <h1>作品の管理</h1>
+    <a href="./">美術館を見る</a>
+  </header>
+
+  <main id="home" hidden>
+    <button type="button" class="main-button" id="add">絵を追加する</button>
+    <section aria-labelledby="list-title">
+      <h2 id="list-title">展示中の絵 <small id="count"></small></h2>
+      <p class="note" id="list-note">上にある絵ほど、入口の近くに飾られます。左の印をつまんで動かすか、「前へ」「後ろへ」で入れ替えられます。</p>
+      <p class="message" id="list-message" role="status"></p>
+      <ol class="works" id="works"></ol>
+    </section>
+    <details>
+      <summary>みっちゃんの紹介</summary>
+      <form id="artist-form">
+        <label>名前<input id="artist-title" maxlength="100" required></label>
+        <label>自己紹介<textarea id="artist-about" rows="6" maxlength="2000"></textarea></label>
+        <button type="submit">保存する</button>
+        <p class="message" id="artist-message" role="status"></p>
+      </form>
+    </details>
+    <details>
+      <summary>控えを取る・戻す</summary>
+      <p class="note">絵と文をまとめて 1 つのファイルに残します。前の美術館で書き出したファイルも読み込めます。</p>
+      <div class="row">
+        <button type="button" id="export">控えを書き出す</button>
+        <label class="button">控えを読み込む<input type="file" id="import" accept=".json,application/json"></label>
+      </div>
+      <div id="import-choice" hidden>
+        <p id="import-summary"></p>
+        <div class="row">
+          <button type="button" id="import-merge">今の絵に足す</button>
+          <button type="button" class="danger" id="import-replace">すべて入れ替える</button>
+          <button type="button" id="import-cancel">やめる</button>
+        </div>
+      </div>
+      <p class="message" id="backup-message" role="status"></p>
+    </details>
+    <details>
+      <summary>パスワードを変える</summary>
+      <form id="password-form">
+        <input type="text" autocomplete="username" value="Michan's Museum" hidden>
+        <label>今のパスワード<input type="password" id="password-current" autocomplete="current-password" required></label>
+        <label>新しいパスワード（8 文字以上）<input type="password" id="password-next" autocomplete="new-password" minlength="8" required></label>
+        <label>もう一度<input type="password" id="password-again" autocomplete="new-password" minlength="8" required></label>
+        <button type="submit">変える</button>
+        <p class="message" id="password-message" role="status"></p>
+      </form>
+    </details>
+    <button type="button" class="quiet" id="logout">ログアウト</button>
+  </main>
+
+  <main id="editor" hidden>
+    <form id="work-form">
+      <h2 id="editor-title">絵を追加する</h2>
+
+      <section aria-labelledby="photo-title">
+        <h3 id="photo-title">写真</h3>
+        <p class="note" id="photo-note">紙の四隅が全部入るように、真上から撮ってください。手やスマホの濃い影が絵にかからないほうが、きれいに直せます。</p>
+        <img class="now" id="now" alt="今の絵" hidden>
+        <div class="row">
+          <label class="button strong" id="file-label"><span id="file-text">写真を撮る・選ぶ</span><input type="file" id="file" accept="image/*"></label>
+          <button type="button" id="redo" hidden>補正をやり直す</button>
+        </div>
+        <p class="message" id="photo-message" role="status"></p>
+      </section>
+
+      <div id="fix" hidden>
+        <section aria-labelledby="corner-title">
+          <h3 id="corner-title">紙の四隅</h3>
+          <p class="note">丸が紙の角からずれていたら、指で動かしてください。</p>
+          <div class="stage" id="stage">
+            <canvas id="photo"></canvas>
+            <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><polygon id="outline"></polygon></svg>
+            <button type="button" class="corner" aria-label="1つめの角。矢印キーで動かせます"></button>
+            <button type="button" class="corner" aria-label="2つめの角。矢印キーで動かせます"></button>
+            <button type="button" class="corner" aria-label="3つめの角。矢印キーで動かせます"></button>
+            <button type="button" class="corner" aria-label="4つめの角。矢印キーで動かせます"></button>
+            <canvas class="loupe" id="loupe" width="240" height="240" hidden></canvas>
+          </div>
+          <div class="row">
+            <button type="button" id="auto">自動で合わせる</button>
+            <button type="button" id="whole">写真全体を使う</button>
+          </div>
+        </section>
+        <section aria-labelledby="look-title">
+          <h3 id="look-title">仕上がり</h3>
+          <canvas class="result" id="result" role="img" aria-label="補正した絵"></canvas>
+          <fieldset class="strength">
+            <legend>紙を白くする強さ</legend>
+            <label><input type="radio" name="strength" value="0"><span>なし</span></label>
+            <label><input type="radio" name="strength" value="1" checked><span>標準</span></label>
+            <label><input type="radio" name="strength" value="2"><span>強め</span></label>
+          </fieldset>
+          <button type="button" id="rotate">90度まわす</button>
+        </section>
+      </div>
+
+      <section aria-labelledby="text-title">
+        <h3 id="text-title">解説</h3>
+        <label>題名（必ず入れてください）<input id="title" maxlength="100" required></label>
+        <fieldset class="date">
+          <legend>作成日（わかるところまで）</legend>
+          <label><input id="year" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"><span>年</span></label>
+          <label><select id="month"></select><span>月</span></label>
+          <label><select id="day"></select><span>日</span></label>
+        </fieldset>
+        <label>コンセプト<textarea id="concept" rows="4" maxlength="2000"></textarea></label>
+        <label>込めた思い<textarea id="thoughts" rows="6" maxlength="2000"></textarea></label>
+      </section>
+
+      <p class="message" id="work-message" role="alert"></p>
+      <button type="submit" class="main-button" id="save">展示する</button>
+      <div class="row">
+        <button type="button" id="cancel">やめる</button>
+        <button type="button" class="danger" id="remove" hidden>この絵を消す</button>
+      </div>
+    </form>
+  </main>
+
+  <dialog id="login" aria-labelledby="login-title">
+    <form id="login-form">
+      <h2 id="login-title">ログイン</h2>
+      <input type="text" autocomplete="username" value="Michan's Museum" hidden>
+      <label>パスワード<input type="password" id="login-password" autocomplete="current-password" required></label>
+      <p class="message" id="login-message" role="alert"></p>
+      <button type="submit" class="main-button">ログイン</button>
+      <a href="./">美術館へ戻る</a>
+    </form>
+  </dialog>
+  <noscript>この画面を使うには、JavaScript を有効にしてください。</noscript>
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>

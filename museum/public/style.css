@@ -12,7 +12,9 @@ body { font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif; line-height
 .cover button { font: inherit; font-weight: 700; padding: .6em 1.6em; border: 1px solid #8f6b32; border-radius: 4px; background: none; color: #6b4e20; cursor: pointer; }
 .cover button:hover { background: #8f6b32; color: #fff; }
 .cover button:focus-visible { outline: 3px solid #8f6b32; outline-offset: 3px; }
-.cover button, .message:empty { display: none; }
+.to-list { color: #6b4e20; padding: .5em; }
+.cover button, .to-list, .message:empty { display: none; }
+:is([data-state="error"], [data-state="unsupported"]) .to-list { display: block; }
 [data-state="error"] .cover button { display: block; }
 [data-state="error"] .progress, [data-state="unsupported"] .progress { display: none; }
 :is([data-state="outside"], [data-state="entering"], [data-state="ready"]) .cover { opacity: 0; visibility: hidden; pointer-events: none; } /* 消えていく間も操作を通す */
@@ -56,9 +58,10 @@ html:not([data-state="ready"]) :is(.stick, .hint, .map-open, .caption) { visibil
 .map-route polyline { fill: none; stroke: #c39a4a; stroke-width: .14; stroke-dasharray: .4 .35; opacity: .75; }
 .map-here { position: absolute; width: 22px; height: 26px; margin: -13px 0 0 -11px; background: #b3261e; clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%); pointer-events: none; }
 .map-bar { display: flex; justify-content: center; gap: .5rem; }
-.map-bar button { font: inherit; font-size: .85rem; font-weight: 700; min-height: 44px; padding: 0 1.2em; border: 1px solid #c9b896; border-radius: 3px; background: none; color: #5d451c; cursor: pointer; }
-.map-bar button:hover { background: #f1e8d6; }
-.map-bar button:focus-visible { outline: 3px solid #8f6b32; outline-offset: 2px; }
+.map-bar a { display: inline-flex; align-items: center; text-decoration: none; }
+.map-bar :is(button, a) { font: inherit; font-size: .85rem; font-weight: 700; min-height: 44px; padding: 0 1.2em; border: 1px solid #c9b896; border-radius: 3px; background: none; color: #5d451c; cursor: pointer; }
+.map-bar :is(button, a):hover { background: #f1e8d6; }
+.map-bar :is(button, a):focus-visible { outline: 3px solid #8f6b32; outline-offset: 2px; }
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) { /* 横向きのスマホ。図を左、ほかを右に */
   .map { padding: .6rem 1rem; }
   .map[open] { display: grid; grid-template: auto auto 1fr / minmax(0, 1fr) auto; column-gap: 1.2rem; }
