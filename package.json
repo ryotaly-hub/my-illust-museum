@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node --env-file-if-exists=.env index.js",
-    "test": "bash test.sh",
+    "test": "bash test.sh && npm run test:museum",
     "test:museum": "node --test \"museum/tests/*.test.mjs\"",
     "pages": "node scripts/publish-pages.js"
   },
