@@ -115,7 +115,7 @@ assets/               画像などの素材（中身は git 管理外）
 
 Cloudflare Workers 版。作品情報は D1、画像は Workers KV。今の Express 版は段階5まで残す。
 
-- **起動**: `npm run museum` → http://localhost:3002/ （管理画面は `/admin`）。データは `worker/.wrangler/`、秘密の値は `worker/.dev.vars` に入る（どちらも git 管理外）。3001 の `/museum/` はサーバーなしの見本。
+- **起動**: `npm run museum` → http://localhost:3008/ （管理画面は `/admin`）。データは `worker/.wrangler/`、秘密の値は `worker/.dev.vars` に入る（どちらも git 管理外）。3001 の `/museum/` はサーバーなしの見本。
 - **公開（更新）**: `npm run museum:publish`。アドレスになる名前・D1 と KV の番号・署名用の秘密の値は `.env` にだけ置く。リポジトリは公開なので、アドレスを README やコミットに書かない。
 - **パスワードの設定・忘れたとき**: `npm run museum:password`（手元）、`npm run museum:password -- --remote`（公開している方）
 - 絵が 1 点も登録されていない間は、見本の絵を飾る。

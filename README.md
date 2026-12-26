@@ -75,7 +75,7 @@
 
 ```bash
 npm run museum:password   # 初回だけ。管理画面のパスワードを決める
-npm run museum            # http://localhost:3002/ （管理画面は /admin）
+npm run museum            # http://localhost:3008/ （管理画面は /admin）
 ```
 
 - 絵の追加・編集・並べ替えは管理画面で行う。入口は `/admin` か、館内のみっちゃんの肖像。
