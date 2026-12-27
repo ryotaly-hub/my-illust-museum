@@ -130,7 +130,7 @@ BENCHES = [turn_rect(0, -5.8, -4.0, -9.8, -9.2), turn_rect(1, -4.9, -3.1, -9.8, 
 
 POOL = (-2.5, 1.5, -19.5, -15.5)        # 水盤
 PLANTER = (-1.2, 0.2, -18.2, -16.8)     # 水盤の真ん中の植え込み
-PEN_TABLE = (-7.8, -6.2, -0.85, -0.3)   # みっちゃんの間の、サインペンの台
+STUDIO = (-9.85, -4.15, -1.85, -0.15)   # みっちゃんの間の、アトリエの備品を並べた所（studio.py）。扉は z = -2 から
 
 SUN_DIR = (-5.0, -5.8, 3.0)   # 日差しの進む向き
 
@@ -206,7 +206,7 @@ def colliders():
         for u0, u1 in ((w['u0'], d['u0']), (d['u1'], w['u1'])):
             r = (u0, u1, w['at'] - 0.06, w['at'] + 0.06) if w['axis'] == 'x' else (w['at'] - 0.06, w['at'] + 0.06, u0, u1)
             out.append(_rect(*r, low=True))
-    out += [_rect(*b, low=True) for b in (*BENCHES, POOL, PEN_TABLE, CAT_BOX)]
+    out += [_rect(*b, low=True) for b in (*BENCHES, POOL, STUDIO, CAT_BOX)]
     unique = []
     for c in out:
         if c not in unique:

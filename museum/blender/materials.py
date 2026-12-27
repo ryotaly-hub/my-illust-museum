@@ -141,13 +141,6 @@ def make_all():
         bsdf.inputs['Roughness'].default_value = rough
         mats[name] = mat
 
-    mat, nodes, links, bsdf = principled('pen')   # 色は頂点の色から取る
-    attr = nodes.new('ShaderNodeVertexColor')
-    attr.layer_name = 'Color'
-    links.new(attr.outputs[0], bsdf.inputs['Base Color'])
-    bsdf.inputs['Roughness'].default_value = 0.28
-    mats['pen'] = mat
-
     mat, nodes, links, bsdf = principled('lamp')   # 外の入口の天井に埋めた照明
     bsdf.inputs['Base Color'].default_value = (0, 0, 0, 1)
     bsdf.inputs['Emission Color'].default_value = (1, 0.80, 0.56, 1)
@@ -181,5 +174,5 @@ def assign(mats):
             uv = np.empty(len(layer.uv) * 2, np.float32)
             layer.uv.foreach_get('vector', uv)
             layer.uv.foreach_set('vector', uv / scale)
-        if 'Color' in obj.data.color_attributes and not (key.startswith(('travertine', 'pen', 'paint')) or obj.get('vertex_light')):
+        if 'Color' in obj.data.color_attributes and not (key.startswith(('travertine', 'paint')) or obj.get('vertex_light')):
             obj.data.color_attributes.remove(obj.data.color_attributes['Color'])

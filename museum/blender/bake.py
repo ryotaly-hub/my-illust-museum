@@ -15,7 +15,7 @@ FOV = 60          # 縦の画角（ブラウザと同じ）
 EXPOSURE = 0.35   # 明るさの調整（段）。ブラウザには 2^EXPOSURE を渡す
 
 METAL = {'brass', 'metal', 'sign', 'annex_metal', 'front_handle', 'ext_metal', 'ext_sign', 'ext_handle_l', 'ext_handle_r'}
-SMALL = METAL | {'court_water', 'leather', 'pens', 'reveal', 'annex_wood', 'annex_plug', 'court_planter', 'ext_lamps'}
+SMALL = METAL | {'court_water', 'leather', 'reveal', 'annex_wood', 'annex_plug', 'court_planter', 'ext_lamps'}
 LARGE = {'ext_walls', 'ext_ground', 'ext_path', 'ext_wood'}   # 外観は入館したら捨てるので、大きくしてよい
 WARM = (1.0, 0.76, 0.50)
 SKY = 1.0        # 外の空の明るさ
@@ -101,9 +101,40 @@ def lights():
              spot_size=math.radians(70), spot_blend=1, shadow_soft_size=0.05)
     mx0, mx1, mz0, mz1, mtop = D.MICHAN
     lamp('michan', 'AREA', ((mx0 + mx1) / 2, mtop - 0.05, (mz0 + mz1) / 2), 150, SOFT, aim=(0, -1, 0), size=2.4)
-    tx0, tx1, tz0, tz1 = D.PEN_TABLE
-    lamp('pens', 'SPOT', ((tx0 + tx1) / 2, mtop - 0.1, tz0 - 0.9), 120, SOFT, aim=(0, -2.8, 1.0),
-         spot_size=math.radians(40), spot_blend=1.0, shadow_soft_size=0.05)
+    window_light((mx1 - 0.5, mtop - 0.15, -3.9), (-3.0, -3.0, 3.6), 650)
+
+
+def window_light(position, aim, energy):
+    """アトリエの備品に斜めに差す、格子窓を通ったような光（窓の形は照明の側で作る）"""
+    obj = lamp('studio', 'SPOT', position, energy, (1.0, 0.86, 0.66), aim=aim, spot_size=math.radians(100), spot_blend=0.1, shadow_soft_size=0.02)
+    obj.data.use_nodes = True
+    nodes, links = obj.data.node_tree.nodes, obj.data.node_tree.links
+    emit = next(n for n in nodes if n.type == 'EMISSION')
+    coord, split = nodes.new('ShaderNodeTexCoord'), nodes.new('ShaderNodeSeparateXYZ')
+    links.new(coord.outputs['Normal'], split.inputs[0])
+
+    def math_node(kind, a, b=None, c=None, smooth=None):
+        node = nodes.new('ShaderNodeMapRange' if smooth else 'ShaderNodeMath')
+        if smooth:
+            node.interpolation_type = 'SMOOTHSTEP'
+            node.inputs['From Min'].default_value, node.inputs['From Max'].default_value = smooth
+        else:
+            node.operation = kind
+        for socket, value in zip(node.inputs, (a, b, c)):
+            if isinstance(value, bpy.types.NodeSocket):
+                links.new(value, socket)
+            elif value is not None and not smooth:
+                socket.default_value = value
+        return node.outputs[0]
+
+    depth, light = math_node('ABSOLUTE', split.outputs[2]), None
+    for axis, half, step in ((0, 0.62, 0.31), (1, 0.42, 0.28)):
+        at = math_node('DIVIDE', split.outputs[axis], depth)
+        inside = math_node(None, math_node('SUBTRACT', half, math_node('ABSOLUTE', at)), smooth=(0.0, 0.025))
+        bar = math_node(None, math_node('PINGPONG', math_node('ADD', at, half), step / 2), smooth=(0.012, 0.03))
+        both = math_node('MULTIPLY', inside, bar)
+        light = both if light is None else math_node('MULTIPLY', light, both)
+    links.new(light, emit.inputs['Strength'])
 
 
 def outside_lights():
@@ -189,8 +220,9 @@ def _bake_nodes(obj, image):
         nodes.active = node
 
 
-def lightmaps(out, final, only=None):
-    """物ごとに受ける光だけを焼き付ける（色は含めない）。{名前: {file, scale}} を返す"""
+def lightmaps(out, final, only=None, before=None):
+    """物ごとに受ける光だけを焼き付ける（色は含めない）。{名前: {file, scale}} を返す。
+    only … 焼き直す物の名前。ほかは前回の情報（before）をそのまま使い、ファイルに触らない"""
     result = {}
     normal_maps = [(n, n.inputs[0].default_value) for m in bpy.data.materials if m.node_tree
                    for n in m.node_tree.nodes if n.type == 'NORMAL_MAP']
@@ -205,32 +237,62 @@ def lightmaps(out, final, only=None):
     bake.margin = 8
     for obj in [o for o in bpy.data.objects if o.get('lightmap')]:
         name = obj.name
-        cache = materials.WORK / f'light_{name}_{"final" if final else "draft"}.npy'
         if only is not None and name not in only:
-            px = np.load(cache)
-        else:
-            t = time.time()
-            size = light_size(name, final)
-            img = bpy.data.images.new(f'light_{name}', size, size, alpha=False, float_buffer=True)
-            original = obj.data.materials[0]
-            if name in METAL:
-                obj.data.materials[0] = white   # 金属は拡散光を持たず真っ黒になるので、白い物として焼く
-            _bake_nodes(obj, img)
-            bpy.ops.object.select_all(action='DESELECT')
-            obj.select_set(True)
-            bpy.context.view_layer.objects.active = obj
-            obj.data.uv_layers.active = obj.data.uv_layers['Lightmap']
-            bpy.ops.object.bake(type='DIFFUSE', use_clear=True)
-            obj.data.uv_layers.active = obj.data.uv_layers['UVMap']
-            obj.data.materials[0] = original
-            px = _denoise(images.pixels_of(img))
-            np.save(cache, px)
-            bpy.data.images.remove(img)
-            print(f'焼き付け {name} {size}px {time.time() - t:.1f}秒', flush=True)
+            result[name] = before[name]
+            continue
+        t = time.time()
+        size = light_size(name, final)
+        img = bpy.data.images.new(f'light_{name}', size, size, alpha=False, float_buffer=True)
+        original = obj.data.materials[0]
+        if name in METAL:
+            obj.data.materials[0] = white   # 金属は拡散光を持たず真っ黒になるので、白い物として焼く
+        _bake_nodes(obj, img)
+        bpy.ops.object.select_all(action='DESELECT')
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        obj.data.uv_layers.active = obj.data.uv_layers['Lightmap']
+        bpy.ops.object.bake(type='DIFFUSE', use_clear=True)
+        obj.data.uv_layers.active = obj.data.uv_layers['UVMap']
+        obj.data.materials[0] = original
+        px = _denoise(images.pixels_of(img))
+        bpy.data.images.remove(img)
+        print(f'焼き付け {name} {size}px {time.time() - t:.1f}秒', flush=True)
         file = f'light_{name}.webp'
         result[name] = {'file': file, 'scale': images.encode_hdr(px, out / file)}
     for n, value in normal_maps:
         n.inputs[0].default_value = value
+    return result
+
+
+def paint(out, final, only=None, before=None):
+    """アトリエの備品は、色もつやも影も込みで焼き付ける。つやは、正面に立った人から見たもの"""
+    scene, cam, result = bpy.context.scene, _camera(), {}
+    x0, x1, z0, z1 = D.STUDIO
+    cam.location = building.web(((x0 + x1) / 2, D.EYE, z0 - 1.6))
+    b = scene.render.bake
+    b.view_from, b.margin = 'ACTIVE_CAMERA', 6
+    b.use_pass_color = True
+    samples, scene.cycles.samples = scene.cycles.samples, 128 if final else 48
+    for obj in [o for o in bpy.data.objects if o.get('painted')]:
+        name = obj.name
+        if only is not None and name not in only:
+            result[name] = before[name]
+            continue
+        t = time.time()
+        size = 2048 if final else 1024
+        img = bpy.data.images.new(f'paint_{name}', size, size, alpha=False, float_buffer=True)
+        _bake_nodes(obj, img)
+        bpy.ops.object.select_all(action='DESELECT')
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        obj.data.uv_layers.active = obj.data.uv_layers['Atlas']
+        bpy.ops.object.bake(type='COMBINED', use_clear=True)
+        px = _denoise(images.pixels_of(img))
+        bpy.data.images.remove(img)
+        file = f'paint_{name}.webp'
+        result[name] = {'file': file, 'scale': images.encode_hdr(px, out / file, 88, 99.7)}
+        print(f'焼き付け {name} {size}px {time.time() - t:.1f}秒', flush=True)
+    b.view_from, scene.cycles.samples = 'ABOVE_SURFACE', samples
     return result
 
 
@@ -273,8 +335,8 @@ def _camera():
     return scene.camera
 
 
-def probes(out, final, rooms=None):
-    """部屋の中央から見た全周の画像。床や額への映り込みに使う"""
+def probes(out, final, rooms=None, only=None, before=None):
+    """部屋の中央から見た全周の画像。床や額への映り込みに使う。only と before は lightmaps と同じ（名前は部屋の名前）"""
     scene, cam = bpy.context.scene, _camera()
     cam.data.type = 'PANO'
     (cam.data if hasattr(cam.data, 'panorama_type') else cam.data.cycles).panorama_type = 'EQUIRECTANGULAR'
@@ -285,6 +347,9 @@ def probes(out, final, rooms=None):
     scene.cycles.samples = 256 if final else 64
     result = {}
     for name, room in (rooms or D.ROOMS).items():
+        if only is not None and name not in only:
+            result[name] = before[name]
+            continue
         width = 1024 if final and name not in ('small', 'michan', 'annex') else 512
         scene.render.resolution_x, scene.render.resolution_y = width, width // 2
         position = [(room[0] + room[1]) / 2, D.EYE, (room[2] + room[3]) / 2]

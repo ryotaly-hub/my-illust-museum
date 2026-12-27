@@ -83,10 +83,10 @@ assets/               画像などの素材（中身は git 管理外）
 
 `http://localhost:3001/museum/` で開く。今の美術館（`public/`）とは別に動き、GitHub Pages には含まれない。
 
-- **建物は Blender のスクリプトで作る**（`museum/blender/`）。`.blend` は保存しない。寸法と絵の位置は `dims.py`、形は `building.py`（館内）と `exterior.py`（外観と前庭）、質感は `materials.py`、額は `frame.py`、贈る花は `rose.py`（額といっしょに `--only frame` で書き出す）、光と書き出しは `bake.py`。
+- **建物は Blender のスクリプトで作る**（`museum/blender/`）。`.blend` は保存しない。寸法と絵の位置は `dims.py`、形は `building.py`（館内）と `exterior.py`（外観と前庭）、質感は `materials.py`、額は `frame.py`、贈る花は `rose.py`（額といっしょに `--only frame` で書き出す）、アトリエの備品は `studio.py`、光と書き出しは `bake.py`。
   1. 初回だけ `bash museum/blender/fetch-textures.sh`（素材の出どころは `museum/blender/SOURCES.md`）
   2. `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P museum/blender/build.py -- --out museum/public/models --quality final`
-  - `--quality draft` は確認用で 2〜4 分、`final` は 10 分前後。`--only building|frame|exterior|cat` でその部分だけ、`--bake 名前,名前` でその物だけ焼き直す。`--reference docs/reference` で見本画像も描く。
+  - `--quality draft` は確認用で 2〜4 分、`final` は 10 分前後。`--only building|frame|exterior|cat` でその部分だけ、`--bake 名前,名前` でその物だけ焼き直す（部屋の名前なら、その部屋の映り込み。名前を書かなかった物のファイルには触らない）。`--reference docs/reference` で見本画像も描く。
   - `final` は 1 つずつ動かす。同時に動かすと GPU のメモリが足りずに止まる。
   - 出力（`museum/public/models/`）は手で直さない。
 - **間取り**: 玄関 → 第1〜第4展示室（中庭のまわりに、同じ部屋を 90 度ずつ回して並べる）→ 小展示室 → 玄関。玄関の左がみっちゃんの間。寸法・扉・絵の位置・当たり判定はすべて `dims.py` にあり、`layout.json` でブラウザへ渡る。寸法だけ直して確かめるなら `--only layout`。
@@ -100,6 +100,7 @@ assets/               画像などの素材（中身は git 管理外）
 - **絵を見る仕組み**: 絵か床を押すと、`route.js` の道順（壁の長方形から計算）でそこまで歩く。立つ位置・どの絵の前にいるか・押した先の判定は `viewing.js`、解説と拡大の画面は `caption.js`。解説の大きさ（`style.css` の `.caption`）を変えたら、`viewing.js` の `freeView` も直す。
 - **オープニング**: 外観を先に読み込んで見せ、その間に館内を読み込む。「入館する」で前庭を歩き、扉を通って玄関に着く。動きは `opening.js`（時間だけから決まる計算）、場面の切り替えは `main.js` の `createOpening`。外観と館内は座標が共通で、扉が開くと本物の館内が見える。着いたら外観は捨てる。出すのは同じタブで 1 回だけ（sessionStorage の `museum-entered`）。`?view=` を付けたときと、外観を読めないときは玄関から始まる。
 - **みっちゃんの間の黒猫**: 形と骨は `blender/cat.py`（`--only cat` で数秒）、毛並み・動き・表示の切り替えは `cat.js`、位置は `dims.py` の `CAT` と `CAT_BOX`（変えたら `--only layout`）。来館者を見る・よそ見・しっぽ・耳・まばたき（`createBlink`）を動かし、動きを減らす設定では止める。読めなくても入館できる。オープニングでは、同じ猫が扉の右で迎える（位置は `DOOR_CAT`、外観といっしょに捨てる）。
+- **みっちゃんの間のアトリエの備品**（`blender/studio.py`。南の壁ぎわのイーゼル・裏返したキャンバス・作業台・鉄の棚など）: 動かないので、色・つや・影を丸ごと 2 枚の画像（`paint_studio.webp`・`paint_studio_small.webp`）に焼き、ブラウザは貼るだけ（`layout.json` の `surfaces` の `painted`）。どこからも見えない面は書き出さない。置き場所や数を変えたら `--only building --bake studio,studio_small,michan_floor,michan_walls,michan` で、2 枚とも焼き直す（片方だけだと柄がずれる）。三角形は上限ぎりぎりなので、足すときは何かを減らす（`budget.test.mjs`）。イーゼルの絵は仮のもの（`blender/art/`）。歩けない範囲は `dims.py` の `STUDIO`。
 - **館内図**（`map.js`）: 部屋の並びは `layout.json` と `planRooms` から作るので、間取りや部屋の数が変わっても直さなくてよい。
 - **左下のスティック**（パソコンでも出る）: 横はその場で旋回、上下は前後、斜めは曲がりながら進む（`walker.js` の `steer`）。キーボードの A・D・左右の矢印キーは横歩き。
 - 絵のデータは `{ id, title, date, concept, thoughts, image, width, height }`（`width`・`height` は画像の画素数。読み込む前に額の大きさを決めるため）。みっちゃんの紹介の見本は `sample/artist.json`。`date` は `YYYY`・`YYYY-MM`・`YYYY-MM-DD`・空のどれか。サーバー（`worker/`）があれば `api/museum` から、なければ（404）見本の `museum/public/sample/` から読む（`api.js` の `exhibits`）。`thumb` は離れた部屋で使う小さい画像。

@@ -129,6 +129,17 @@ function light(mesh, layout, textures, env, renderer, dx = 0) {
     return;
   }
 
+  if (surface.painted) { // アトリエの備品は、色もつやも影も 1 枚の画像に焼き付けてある
+    const { file, scale } = layout.lightmaps[name];
+    const map = textures.get(file);
+    map.flipY = false;
+    map.generateMipmaps = true; // 細かい柄があるので、離れたときにちらつかないようにする
+    map.minFilter = THREE.LinearMipmapLinearFilter;
+    map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    mesh.material = new THREE.MeshBasicMaterial({ map, color: new THREE.Color().setScalar(scale) });
+    return;
+  }
+
   const probe = env[surface.probe];
   material.envMap = probe.map;
   // 館名は真上の照明を照り返す。映り込みの画像には照明の強い光が入っていないので、その分を足す

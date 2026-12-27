@@ -4,7 +4,7 @@
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 \
     -P museum/blender/build.py -- --out museum/public/models --quality final [--only layout|building|frame|exterior|cat]
 
---bake 名前,名前  … その物だけ焼き直す（ほかは前回の結果を使う。空文字なら全部使い回す）
+--bake 名前,名前  … その物だけ焼き直す。部屋の名前なら、その部屋の映り込み（ほかのファイルには触らない。空文字なら全部使い回す）
 --reference フォルダ … 見本画像も描く
 """
 import argparse
@@ -27,6 +27,7 @@ import frame  # noqa: E402
 import images  # noqa: E402
 import materials  # noqa: E402
 import rose  # noqa: E402
+import studio  # noqa: E402
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--out', required=True)
@@ -52,13 +53,21 @@ only = None if args.bake is None else set(filter(None, args.bake.split(',')))
 FONT = materials.TEX / 'CormorantGaramond.ttf'
 
 
-def write_scene(name, extra):
+def previous(name):
+    """前回の書き出しの情報。一部だけ焼き直すときに引き継ぐ"""
+    return {} if only is None else json.loads((out / f'{name}.json').read_text(encoding='utf8'))
+
+
+def write_scene(name, extra, old):
     """光を焼き付けて GLB に書き出す。extra に、ブラウザへ渡す情報を足して返す"""
     bake.setup(final)
-    extra['lightmaps'] = bake.lightmaps(out, final, only)
+    extra['lightmaps'] = bake.lightmaps(out, final, only, old.get('lightmaps'))
+    extra['lightmaps'] |= bake.paint(out, final, only, old.get('lightmaps'))
+    for obj in [o for o in bpy.data.objects if o.get('painted')]:
+        studio.strip(obj)
     extra['vertexLight'] = bake.tree_light()
     things = [o for o in bpy.data.objects if o.get('material')]
-    extra['surfaces'] = {o.name: {'probe': o['probe'], 'box': bool(o['box']), 'vertex': bool(o.get('vertex_light'))} for o in things}
+    extra['surfaces'] = {o.name: {'probe': o['probe'], 'box': bool(o['box']), 'vertex': bool(o.get('vertex_light')), 'painted': bool(o.get('painted'))} for o in things}
     bake.export([o for o in things if not o.get('vertex_light')], out / f'{name}.glb')
     bake.export([o for o in things if o.get('vertex_light')], out / f'{name}_trees.glb', trees=True)
     return extra
@@ -79,12 +88,14 @@ if args.only in (None, 'frame'):
 if args.only in (None, 'building'):
     building.build(FONT)
     materials.assign(mats)
+    studio.build()
     bake.setup(final)
     bake.lights()
     if args.reference:
         bake.references(Path(args.reference).resolve(), final)
-    extra = {'fov': bake.FOV, 'exposure': 2 ** bake.EXPOSURE, 'probes': bake.probes(out, final)}
-    dims.write_layout(out / 'layout.json', **write_scene('building', extra))
+    old = previous('layout')
+    extra = {'fov': bake.FOV, 'exposure': 2 ** bake.EXPOSURE, 'probes': bake.probes(out, final, only=only, before=old.get('probes'))}
+    dims.write_layout(out / 'layout.json', **write_scene('building', extra, old))
 
 if args.only in (None, 'exterior'):
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -96,8 +107,9 @@ if args.only in (None, 'exterior'):
     if args.reference:
         bake.references(Path(args.reference).resolve(), final, dims.outside_views())
     x0, x1, near = dims.YARD
-    extra = {'view': dims.OPENING_VIEW, 'probes': bake.probes(out, final, {'yard': (x0, x1, dims.MASS[2], near, 40.0)})}
+    old = previous('exterior')
+    extra = {'view': dims.OPENING_VIEW, 'probes': bake.probes(out, final, {'yard': (x0, x1, dims.MASS[2], near, 40.0)}, only, old.get('probes'))}
     window = {'azimuth': 75, 'low': -3, 'high': 68}
     extra['sky'] = {**window, 'file': 'sky.webp', 'scale': round(bake.SKY * images.encode_hdr(
         exterior.sky_window(sky, turn, **window), out / 'sky.webp', 86, 99.5), 5)}
-    (out / 'exterior.json').write_text(json.dumps(write_scene('exterior', extra), ensure_ascii=False, indent=1) + '\n', encoding='utf8')
+    (out / 'exterior.json').write_text(json.dumps(write_scene('exterior', extra, old), ensure_ascii=False, indent=1) + '\n', encoding='utf8')

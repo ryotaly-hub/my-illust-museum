@@ -54,7 +54,8 @@ test('建物のメッシュには焼き付け用の UV と光の画像がある'
     const nodes = g.nodes.filter((n) => n.mesh !== undefined && !NO_LIGHTMAP.test(n.name));
     assert.ok(nodes.length >= 12);
     for (const n of nodes) {
-      assert.ok(g.meshes[n.mesh].primitives.every((p) => 'TEXCOORD_1' in p.attributes), n.name);
+      const uv = data.surfaces[n.name].painted ? 'TEXCOORD_0' : 'TEXCOORD_1'; // 丸ごと焼いた物は、質感用の UV を持たない
+      assert.ok(g.meshes[n.mesh].primitives.every((p) => uv in p.attributes), n.name);
       assert.ok(data.lightmaps[n.name]?.scale > 0, `${n.name} の光の画像がない`);
     }
     for (const n of glb(`${name}_trees.glb`).nodes) assert.equal(data.surfaces[n.name]?.vertex, true, n.name);

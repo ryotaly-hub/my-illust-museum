@@ -350,28 +350,6 @@ PEN_COLORS = [(0.62, 0.02, 0.03), (0.85, 0.22, 0.01), (0.85, 0.55, 0.02), (0.03,
               (0.01, 0.20, 0.55), (0.18, 0.04, 0.35), (0.015, 0.015, 0.018)]
 
 
-def pen_table(wood, brass):
-    """みっちゃんの間：愛用のサインペンを、宝石のように並べる台"""
-    x0, x1, z0, z1 = D.PEN_TABLE
-    top = 0.92
-    wood.box((x0, top - 0.06, z0), (x1, top, z1), 0.006, 'x')
-    for x in (x0 + 0.04, x1 - 0.10):
-        for z in (z0 + 0.04, z1 - 0.10):
-            wood.box((x, 0, z), (x + 0.06, top - 0.06, z + 0.06), 0.004, 'y')
-    tray = (x0 + 0.32, x1 - 0.32, z0 + 0.14, z1 - 0.14)
-    brass.box((tray[0], top, tray[2]), (tray[1], top + 0.012, tray[3]), 0.004)
-    pens = Builder('pens', 'pen')
-    n = len(PEN_COLORS)
-    for i, color in enumerate(PEN_COLORS):
-        x = tray[0] + (tray[1] - tray[0]) * (i + 0.5) / n
-        y, z = top + 0.012 + 0.011, tray[3] - 0.045
-        white = (0.75, 0.74, 0.70)
-        pens.cylinder((x, y, z), (0, 0, -1), 0.0095, 0.095, 16, white)            # 軸
-        pens.cylinder((x, y, z - 0.095), (0, 0, -1), 0.011, 0.055, 16, color)     # キャップ
-        pens.cylinder((x, y, z + 0.004), (0, 0, -1), 0.0105, 0.012, 16, color)    # 尻の色
-    pens.finish(probe='michan')
-
-
 def olive_tree(base, bark, leaf, seed=7, scale=1.0):
     """幹と枝は細くなる筒、葉は小さなひし形。光は頂点の色に焼き付ける"""
     rng = random.Random(seed)
@@ -513,7 +491,6 @@ def build(font_path=None):
         glass_wall(metal, glass, reveal, g)
     for rect in D.BENCHES:
         bench(leather, brass, rect)
-    pen_table(wood, brass)
     wood.finish(probe='entrance')
     for b in (brass, metal, leather, reveal):
         b.finish()
