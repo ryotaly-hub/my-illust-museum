@@ -7,7 +7,8 @@
 イラストが発表したくてウズウズしてる人の「自己満専用美術館」です。
 
 - 種類: Express（Node.js）の Web アプリ／API
-- 公開先: GitHub Pages（見るだけの公開版。`npm run pages` で `gh-pages` ブランチに push）— https://ryotaly-hub.github.io/my-illust-museum/
+- 公開先（3D 美術館）: Cloudflare Workers — https://michans-museum.ryotaly.workers.dev/
+- 公開先（前の美術館）: GitHub Pages（見るだけの公開版。`npm run pages` で `gh-pages` ブランチに push）— https://ryotaly-hub.github.io/my-illust-museum/
 
 ## コマンド
 
@@ -117,7 +118,7 @@ assets/               画像などの素材（中身は git 管理外）
 Cloudflare Workers 版。作品情報は D1、画像は Workers KV。今の Express 版は段階5まで残す。
 
 - **起動**: `npm run museum` → http://localhost:3008/ （管理画面は `/admin`）。データは `worker/.wrangler/`、秘密の値は `worker/.dev.vars` に入る（どちらも git 管理外）。3001 の `/museum/` はサーバーなしの見本。
-- **公開（更新）**: `npm run museum:publish`。アドレスになる名前・D1 と KV の番号・署名用の秘密の値は `.env` にだけ置く。リポジトリは公開なので、アドレスを README やコミットに書かない。
+- **公開（更新）**: `npm run museum:publish`。公開先は https://michans-museum.ryotaly.workers.dev/ （README にも載せている）。D1 と KV の番号・署名用の秘密の値は `.env` にだけ置き、公開リポジトリに書かない。
 - **パスワードの設定・忘れたとき**: `npm run museum:password`（手元）、`npm run museum:password -- --remote`（公開している方）
 - 絵が 1 点も登録されていない間は、見本の絵を飾る。
 - **テスト**: `npm run test:worker`（API。空のデータで動かす）、`npm run test:admin`（管理画面を手元の Chrome で操作する）。Chrome を使うテスト（`test:admin` と `test:museum:browser`）は同時に動かさない（応答が止まって失敗する）

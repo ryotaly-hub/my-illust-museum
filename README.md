@@ -2,13 +2,15 @@
 
 イラストが発表したくてウズウズしてる人の「自己満専用美術館」です。
 
+**公開中: [Michan's Museum（3D 美術館）](https://michans-museum.ryotaly.workers.dev/)**
+
 いまは 2 つの美術館が入っています。
 
 | | 3D 美術館（Michan's Museum） | 前の美術館 |
 |---|---|---|
 | 内容 | 建物の中を歩いて絵を見る | 廊下に並んだ絵を順に見る |
 | 仕組み | Three.js ＋ Cloudflare Workers | HTML / CSS / JS ＋ Express |
-| 公開先 | Cloudflare Workers（アドレスは載せていない） | GitHub Pages — https://ryotaly-hub.github.io/my-illust-museum/ |
+| 公開先 | Cloudflare Workers — https://michans-museum.ryotaly.workers.dev/ | GitHub Pages — https://ryotaly-hub.github.io/my-illust-museum/ |
 | 場所 | `museum/`・`worker/` | `public/`・`routes/`・`index.js` |
 
 これから育てるのは 3D 美術館です。前の美術館は、引っ越しが済むまで残しています。
