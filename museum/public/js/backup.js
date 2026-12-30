@@ -1,6 +1,6 @@
 // 控えの書き出しと読み込み。大きなファイルをサーバーで組み立てると無料枠の計算時間を超えるので、ブラウザで行う。
 // 形式: { format, version, exportedAt, artist, works: [{ ...作品, imageData, originalData }] }。画像は data URL。
-// version 1 は前の美術館の形式（説明は description、作成日には時刻が付く。元の写真はない）
+// 作業中の作品は imageData が null。version 1 は前の美術館の形式（説明は description、作成日には時刻が付く。元の写真はない）
 
 import { checkWork } from './works.js';
 import { loadPicture, encode } from './picture.js';
@@ -47,7 +47,7 @@ export function readBackup(text) {
     const wrong = !/^[\w-]{1,64}$/.test(work.id) || ids.has(work.id) ? '番号が正しくありません' : checkWork(work);
     if (wrong) throw new Error(`読み込めない絵があります：${work.title || '（題名なし）'}（${wrong}）`);
     ids.add(work.id);
-    if (work.imageData) works.push(work);
+    if (work.imageData || data.version === 2) works.push(work);
     else noPicture++;
   }
   return { works, artist: data.artist ?? null, noPicture };
@@ -59,6 +59,10 @@ export async function importAll(backup, mode, now, { upload, send }, onStep) {
   const targets = mode === 'merge' ? backup.works.filter((w) => !have.has(w.id)) : backup.works;
   for (const [i, { id, imageData, originalData, ...text }] of targets.entries()) {
     onStep(i + 1, targets.length);
+    if (!imageData) { // 作業中
+      await send('PUT', `works/${id}`, text);
+      continue;
+    }
     const blob = (url) => fetch(url).then((r) => r.blob());
     const canvas = await loadPicture(await blob(imageData));
     const keys = await upload({ full: await encode(canvas, 0.92), thumb: await makeThumb(canvas), ...(originalData && { original: await blob(originalData) }) }, {});

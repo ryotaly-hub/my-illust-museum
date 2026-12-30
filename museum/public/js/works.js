@@ -12,7 +12,7 @@ export function validDate(date) {
 }
 
 // 「年だけ」「年月」は、その年・その月の最初の日として比べる
-const full = (date) => (date ? `${date}-01-01`.slice(0, 10) : '');
+export const full = (date) => (date ? `${date}-01-01`.slice(0, 10) : '');
 
 // 今の並び（dates … 前からの作成日）の、何番目に入れるか
 export function placeFor(date, dates) {
@@ -20,6 +20,8 @@ export function placeFor(date, dates) {
   const at = dates.findIndex((d) => full(d) <= full(date));
   return at < 0 ? dates.length : at;
 }
+
+export const newId = () => `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
 // 入力の間違い。なければ null
 export function checkWork({ title, date, concept = '', thoughts = '' }) {

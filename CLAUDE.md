@@ -122,9 +122,11 @@ Cloudflare Workers 版。作品情報は D1、画像は Workers KV。今の Expr
 - **パスワードの設定・忘れたとき**: `npm run museum:password`（手元）、`npm run museum:password -- --remote`（公開している方）
 - 絵が 1 点も登録されていない間は、見本の絵を飾る。
 - **テスト**: `npm run test:worker`（API。空のデータで動かす）、`npm run test:admin`（管理画面を手元の Chrome で操作する）。Chrome を使うテスト（`test:admin` と `test:museum:browser`）は同時に動かさない（応答が止まって失敗する）
-- **無料枠の計算時間は 1 回 10 ミリ秒**。サーバーでは画像を開かない。補正・縮小・控えの組み立てはブラウザ側（`paper.js`・`picture.js`・`retouch.js`・`backup.js`）。
+- **無料枠の計算時間は 1 回 10 ミリ秒**。サーバーでは画像を開かない。補正・縮小・控えと Excel の組み立てはブラウザ側（`paper.js`・`picture.js`・`retouch.js`・`backup.js`・`xlsx.js`）。
 - 作品の登録も編集も `PUT /api/works/:id`。id はブラウザが作るので、送り直しても二重に増えない。画像は先に `POST /api/images` で送り、登録に使われないまま 1 日たった物は、管理画面を開いたときに少しずつ消す（`uploads` の表）。
 - 画像の名前は `full-`・`thumb-`・`original-` で始まる。`original-`（補正する前の写真）はログインした人だけが見られる。保存前に必ず描き直すので、撮った場所などの情報は残らない。
+- **作業中の作品**: 画像のない作品は `image` が空のまま登録できる。管理画面には看板（`working.webp`）で並び、`/api/museum` には出さない。掲載順の番号には数える。
+- **Excel の表**（`sheet.js` が作品との行き来、`xlsx.js` が .xlsx の読み書き。ライブラリなし）: 行は作成日の古い順で固定、「掲載順」の欄は今の順番。読み込みは、今と違う掲載順の行だけを動かし（`arrange`）、番号が空の行を新規にする。表にない作品は消さない。絵はサムネイル（JPEG）を見せるだけで、読み込まない。絵を戻せる控えは `backup.js` の .json だけ。
 - **紙の補正**（`paper.js`）: 四隅は「明るさ」と「色の薄さ」の 2 通りで探し、端らしいほうを使う。白くする処理は、色の付いた所を白へ寄せない（サインペンの淡い色を消さないため）。濃い影は塗った所と区別できないので残る。強さは `LEVELS`。本物の写真が届いたら調整する。
 - 決まりごと（題名の長さ、作成日の形、入れる位置）は `museum/public/js/works.js` にあり、画面とサーバーの両方で使う。
 - `museum/public/list.html` は、3D が動かない機種向けの絵と解説の一覧。

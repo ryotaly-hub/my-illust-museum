@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS works (
   date TEXT NOT NULL DEFAULT '',        -- YYYY / YYYY-MM / YYYY-MM-DD / 空（不明）
   concept TEXT NOT NULL DEFAULT '',
   thoughts TEXT NOT NULL DEFAULT '',
-  image TEXT NOT NULL,                  -- 画像の本体は KV。ここには KV の名前だけ
+  image TEXT NOT NULL,                  -- 画像の本体は KV。ここには KV の名前だけ。空なら「作業中」
   thumb TEXT NOT NULL,
   original TEXT NOT NULL DEFAULT '',    -- 補正する前の写真。ログインした人だけが見られる
   edit TEXT NOT NULL DEFAULT '',        -- 補正の値（紙の四隅と強さ）の JSON

@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { execFileSync } from 'node:child_process';
 import { deflateSync, crc32 } from 'node:zlib';
 import { openChrome } from './chrome.mjs';
 import { startWorker } from '../../worker/testing.mjs';
@@ -230,6 +231,102 @@ test('管理画面', async (t) => {
     writeFileSync(old, '{"format":"x"}');
     await choose('import', old);
     await until(`$('backup-message').textContent.includes('書き出したファイルではありません')`);
+  });
+
+  await t.test('Excel の表：書き出し、書き換えて読み込むと、一覧で確かめてから登録できる。新しい行は作業中になり、絵を入れると展示される', async () => {
+    const admin = () => run(`return (await (await fetch('api/admin')).json()).works`);
+    const before = await admin();
+    await press('sheet-export');
+    await until(`$('sheet-message').textContent.includes('6 点を書き出しました')`, 15000);
+    await sleep(500);
+    const file = join(dir, readdirSync(dir).find((f) => /^michans-museum-.*\.xlsx$/.test(f)));
+    const box = join(dir, 'box');
+    execFileSync('unzip', ['-q', file, '-d', box]); // CRC が違えば失敗する
+    assert.ok(readdirSync(join(box, 'xl/media')).length >= 5);
+    assert.deepEqual([...readFileSync(join(box, 'xl/media/image1.jpeg')).subarray(0, 2)], [0xff, 0xd8]);
+
+    // そのまま読んでも、何も変わらない
+    await choose('sheet-import', file);
+    await until(`!$('sheet-check').hidden`);
+    assert.match(await run(`return $('sheet-summary').textContent`), /新規 0 点、変更 0 点、そのまま 6 点/);
+    assert.equal(await run(`return $('sheet-save').disabled`), true);
+
+    // Excel が保存し直した形にする：縮めた ZIP、共有の文字（ふりがな付き）、日付に変わった数
+    const part = join(box, 'xl/worksheets/sheet1.xml');
+    const xml = readFileSync(part, 'utf8');
+    const last = before.at(-1);
+    const at = 8;
+    writeFileSync(join(box, 'xl/sharedStrings.xml'), '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>題名</t></si><si><r><t>新しい</t></r><r><t>絵 &lt;b&gt;</t></r><rPh sb="0" eb="1"><t>アタラ</t></rPh></si></sst>');
+    const mine = new RegExp(`(<c r="A\\d+" s="0">)<v>\\d+</v>(</c>(?:(?!</row>).)*${last.id})`, 's');
+    assert.match(xml, mine);
+    const added = (order) => `<row r="${at}">${order}<c r="C${at}" t="s"><v>1</v></c><c r="D${at}"><v>43616</v></c><c r="F${at}" t="inlineStr"><is><t>一行目\n二行目</t></is></c></row></sheetData>`;
+    const pack = (text, name) => {
+      writeFileSync(part, text);
+      execFileSync('zip', ['-q', '-r', join(dir, name), '.'], { cwd: box });
+      return join(dir, name);
+    };
+    const edited = xml.replace(mine, '$1<v>1</v>$2');
+    await choose('sheet-import', pack(edited.replace('</sheetData>', added(`<c r="A${at}" t="inlineStr"><is><t>先頭</t></is></c>`)), 'wrong.xlsx'));
+    await until(`$('sheet-summary').textContent.includes('間違い 1 点')`);
+    assert.equal(await run(`return $('sheet-save').disabled`), true);
+    assert.match(await run(`return document.querySelector('tr.wrong').textContent`), /掲載順は 1 からの数字/);
+
+    const good = pack(edited.replace('</sheetData>', added('')), 'good.xlsx');
+    await choose('sheet-import', good);
+    await until(`$('sheet-summary').textContent.includes('新規 1 点、変更 1 点、そのまま 5 点。')`);
+    assert.match(await run(`return document.querySelector('tr.change').textContent`), /変更：掲載順/);
+    assert.equal(await run('return document.documentElement.scrollWidth <= innerWidth'), true);
+    assert.equal((await admin()).length, 6, '確かめるだけでは登録しない');
+    // 途中で通信が切れても、押し直せば続きから直せて、二重にならない
+    await run(`window.realFetch = window.fetch; window.fetch = (url, o) => (String(url) === 'api/order' ? Promise.reject(new TypeError('切れた')) : window.realFetch(url, o))`);
+    await press('sheet-save');
+    await until(`$('sheet-message').textContent.includes('途中まで')`);
+    await run(`window.fetch = window.realFetch`);
+    await until(`!$('sheet-save').disabled`);
+    await press('sheet-save');
+    await until(`$('sheet-message').textContent.includes('新しい 1 点は「作業中」')`);
+    const after = await admin();
+    assert.equal(after.length, 7);
+    assert.equal(after[0].id, last.id);
+    const fresh = after.find((x) => x.title === '新しい絵 <b>');
+    assert.deepEqual([fresh.date, fresh.thoughts, fresh.image], ['2019-05-31', '一行目\n二行目', '']);
+    const kept = ({ roses, ...x }) => x;
+    for (const x of before) assert.deepEqual(kept(after.find((y) => y.id === x.id)), kept(x));
+    assert.equal((await museum()).works.length, 6, '作業中は美術館に出ない');
+
+    // もう一度読んでも増えない
+    await choose('sheet-import', good);
+    await until(`$('sheet-summary').textContent.includes('新規 0 点')`);
+    await press('sheet-cancel');
+
+    // 作業中のまま文だけ直せて、絵を入れると展示される
+    const open = () => run(`document.querySelector('#works li[data-id="${fresh.id}"] .buttons button:last-child').click()`);
+    assert.equal(await run(`return document.querySelector('#works li[data-id="${fresh.id}"] .buttons button:last-child').textContent`), '絵を入れる');
+    await open();
+    await fill({ concept: 'あとから' });
+    await press('save');
+    await until(`$('editor').hidden`);
+    assert.equal((await museum()).works.length, 6);
+    // 作業中の作品も、絵ごとの控えに入る
+    const { readBackup } = await run(`const m = await import('/js/backup.js'); const d = await (await fetch('api/admin')).json(); const b = m.readBackup(await (await m.exportAll(d, () => {})).text()); return { readBackup: b.works.map((x) => [x.id, !!x.imageData]) }`);
+    assert.deepEqual(readBackup, after.map((x) => [x.id, x.id !== fresh.id]));
+    await open();
+    await choose('file', join(dir, 'a.png'));
+    await until(`!$('fix').hidden && $('result').width > 1`);
+    await press('save');
+    await until(`$('editor').hidden`);
+    assert.match(await run(`return $('list-message').textContent`), /展示しました/);
+    const shown = (await museum()).works;
+    assert.deepEqual([shown.length, shown.find((x) => x.id === fresh.id).concept], [7, 'あとから']);
+
+    const text = join(dir, 'fake.xlsx');
+    writeFileSync(text, 'Excel ではない');
+    await choose('sheet-import', text);
+    await until(`$('sheet-message').textContent.includes('読み取れませんでした')`);
+    // あとのテストのために、元へ戻す
+    await run(`await fetch('api/works/${fresh.id}', { method: 'DELETE' }); await fetch('api/order', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: ${JSON.stringify(JSON.stringify({ ids: before.map((x) => x.id) }))} })`);
+    await go('admin');
+    await until(`document.querySelectorAll('#works li').length === 6`);
   });
 
   await t.test('絵を消せる。確認でやめれば消えない', async () => {

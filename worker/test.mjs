@@ -141,14 +141,24 @@ test('サーバー', async (t) => {
       assert.equal((await call('PUT', '/api/works/bad', { body: { ...ok, ...over } })).status, 400, JSON.stringify(over));
     }
     assert.equal((await call('PUT', '/api/works/a%2Fb', { body: ok })).status, 404);
-    const { image, thumb, original, width, height, edit, ...text } = ok;
-    assert.equal((await call('PUT', '/api/works/bad', { body: text })).status, 400, '新しい絵には画像が要る');
     // ほかの作品の画像は使えない（消したときに巻き添えになるため）
     const used = (await call('GET', '/api/admin')).data.works[0].image.replace('images/', '');
     assert.equal((await call('PUT', '/api/works/bad', { body: { ...ok, image: used } })).status, 400);
     for (const type of ['text/html', 'image/svg+xml']) assert.equal((await call('POST', '/api/images?kind=full', { body: picture(1), headers: { 'Content-Type': type } })).status, 400);
     assert.equal((await call('POST', '/api/images?kind=other', { body: picture(1), headers: { 'Content-Type': 'image/webp' } })).status, 400);
     assert.equal((await call('POST', '/api/images?kind=full', { body: new Uint8Array(26 * 1024 * 1024), headers: { 'Content-Type': 'image/webp' } })).status, 413);
+  });
+
+  await t.test('画像のない作品は「作業中」。管理画面にだけ出て、花も贈れない。画像を入れると、同じ位置に展示される', async () => {
+    const text = { title: '作業中の絵', date: '2030', concept: 'これから', thoughts: '' };
+    for (let i = 0; i < 2; i++) assert.equal((await call('PUT', '/api/works/draft', { body: text })).status, 200);
+    const [draft, ...rest] = (await call('GET', '/api/admin')).data.works;
+    assert.deepEqual([draft.id, draft.image, draft.thumb, draft.original, draft.width, rest.length], ['draft', '', '', '', 0, 5]);
+    assert.ok(!(await titles()).includes('作業中の絵'));
+    assert.equal((await call('PUT', '/api/rose', { as: `visitor=${crypto.randomUUID()}`, body: { work: 'draft' } })).status, 404);
+    assert.equal((await call('PUT', '/api/works/draft', { body: await newWork(text) })).status, 200);
+    assert.equal((await titles())[0], '作業中の絵');
+    await call('DELETE', '/api/works/draft');
   });
 
   await t.test('登録に使われないまま 1 日たった画像は、管理画面を開くと消える', async () => {

@@ -38,7 +38,7 @@ export function draw({ data, width, height }, canvas = canvasOf(width, height)) 
   return canvas;
 }
 
-const toBlob = (canvas, type, quality) => new Promise((resolve) => { canvas.toBlob(resolve, type, quality); });
+export const toBlob = (canvas, type, quality) => new Promise((resolve) => { canvas.toBlob(resolve, type, quality); });
 
 // Safari は WebP で書き出せず、大きな PNG になるので、そのときは JPEG にする
 export async function encode(canvas, quality) {

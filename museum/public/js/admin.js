@@ -1,9 +1,11 @@
-// 管理画面。ログイン、絵の追加・編集・並べ替え・削除、紹介、控え、パスワード。
+// 管理画面。ログイン、絵の追加・編集・並べ替え・削除、紹介、Excel の表、控え、パスワード。
 
 import { send, ApiError } from './api.js';
 import { loadPicture } from './picture.js';
 import { createRetouch } from './retouch.js';
 import { exportAll, readBackup, importAll } from './backup.js';
+import { exportSheet, readSheet, importSheet, WORKING } from './sheet.js';
+import { newId } from './works.js';
 import { formatDate } from './viewing.js';
 
 const $ = (id) => document.getElementById(id);
@@ -81,7 +83,8 @@ async function load() {
 }
 
 function renderList() {
-  $('count').textContent = data.works.length ? `${data.works.length} 点` : '';
+  const working = data.works.filter((w) => !w.image).length;
+  $('count').textContent = data.works.length ? `${data.works.length} 点${working ? `（うち作業中 ${working} 点）` : ''}` : '';
   $('list-note').hidden = data.works.length < 2;
   if (!data.works.length) say('list-message', 'まだ絵がありません。「絵を追加する」から始めてください。', true);
   $('works').replaceChildren(...data.works.map((work, i) => {
@@ -91,7 +94,7 @@ function renderList() {
     handle.tabIndex = -1; // キーボードでは「前へ」「後ろへ」を使う
     handle.setAttribute('aria-label', 'つまんで並べ替える');
     const image = new Image();
-    Object.assign(image, { loading: 'lazy', src: work.thumb, alt: '' });
+    Object.assign(image, { loading: 'lazy', src: work.thumb || WORKING, alt: '' });
     const text = document.createElement('div');
     text.className = 'text';
     const title = document.createElement('b');
@@ -99,10 +102,11 @@ function renderList() {
     const time = document.createElement('time');
     time.textContent = formatDate(work.date) || '作成日は不明';
     text.append(title, time);
+    if (!work.image) text.append(Object.assign(document.createElement('span'), { className: 'working', textContent: '作業中' }));
     if (work.roses) text.append(Object.assign(document.createElement('span'), { className: 'roses', textContent: `バラ ${work.roses}輪` }));
     const buttons = document.createElement('div');
     buttons.className = 'buttons';
-    const [up, down, edit] = [button('前へ', () => shift(i, -1)), button('後ろへ', () => shift(i, 1)), button('直す', () => openEditor(work))];
+    const [up, down, edit] = [button('前へ', () => shift(i, -1)), button('後ろへ', () => shift(i, 1)), button(work.image ? '直す' : '絵を入れる', () => openEditor(work), work.image ? '' : 'strong')];
     up.disabled = i === 0;
     down.disabled = i === data.works.length - 1;
     [up, down, edit].forEach((b) => b.setAttribute('aria-label', `「${work.title}」を${b.textContent}`));
@@ -181,7 +185,7 @@ for (const [id, last] of [['month', 12], ['day', 31]]) {
   $(id).append(new Option('－', ''), ...Array.from({ length: last }, (_, i) => new Option(i + 1, String(i + 1).padStart(2, '0'))));
 }
 
-let work = null;       // 直している絵 { id, original, edit, image }。新しい絵なら id だけ
+let work = null;       // 直している絵 { id, title, original, edit, image }。新しい絵なら id だけ。作業中なら image が空
 let made = null;       // 書き出し終えた画像。変えたら作り直す
 let sent = {};         // そのうち、サーバーに届いた物の名前。送り直すときに、もう一度送らない
 let dirty = false;
@@ -194,21 +198,22 @@ async function upload(blobs, done) {
 }
 
 function openEditor(target) {
-  work = target ?? { id: `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}` };
+  work = target ?? { id: newId() };
   made = null;
   sent = {};
   retouch.close();
   $('work-form').reset();
   const [year = '', month = '', day = ''] = (work.date ?? '').split('-');
   for (const [id, value] of Object.entries({ title: work.title, concept: work.concept, thoughts: work.thoughts, year, month, day })) $(id).value = value ?? '';
-  $('editor-title').textContent = target ? '絵を直す' : '絵を追加する';
+  $('editor-title').textContent = !target ? '絵を追加する' : target.image ? '絵を直す' : '絵を入れる';
   $('save').textContent = target ? '保存する' : '展示する';
   $('fix').hidden = true;
-  $('now').hidden = $('remove').hidden = !target;
-  if (target) $('now').src = target.image;
-  $('photo-note').hidden = !!target;
+  $('remove').hidden = !target;
+  $('now').hidden = !target?.image;
+  if (target?.image) $('now').src = target.image;
+  $('photo-note').hidden = !!target?.image;
   $('redo').hidden = !target?.original;
-  showPick(!target);
+  showPick(!target?.image);
   say('photo-message');
   say('work-message');
   $('home').hidden = true;
@@ -275,7 +280,7 @@ $('work-form').addEventListener('submit', (e) => {
   busy($('save'), '準備しています…', async (label) => {
     try {
       const body = { title: $('title').value, date: dateValue(), concept: $('concept').value, thoughts: $('thoughts').value };
-      if (!retouch.on && !work.image) throw new Error('写真を選んでください');
+      if (!retouch.on && !work.title) throw new Error('写真を選んでください');
       if (retouch.on) {
         await new Promise((r) => { setTimeout(r, 50); }); // 重い計算の前に、ボタンの文字を変えて見せる
         made ??= await retouch.finish();
@@ -285,7 +290,7 @@ $('work-form').addEventListener('submit', (e) => {
         Object.assign(body, keys, { width, height, edit });
       }
       await api('PUT', `works/${work.id}`, body);
-      const added = !work.image;
+      const added = !work.image && !!body.image;
       await load();
       closeEditor();
       say('list-message', added ? `「${body.title.trim()}」を展示しました。` : `「${body.title.trim()}」を保存しました。`, true);
@@ -337,16 +342,85 @@ form('password-form', 'password-message', async () => {
   return 'パスワードを変えました。ほかの端末では、新しいパスワードでログインし直してください。';
 });
 
+// ---------- Excel の表 ----------
+
+function download(blob, extension) {
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `michans-museum-${new Date().toISOString().slice(0, 10)}.${extension}` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+$('sheet-export').addEventListener('click', () => busy($('sheet-export'), '書き出しています…', async (label) => {
+  say('sheet-message');
+  try {
+    await load();
+    download(await exportSheet(data.works, (i, n) => label(`書き出しています… ${i}/${n}`)), 'xlsx');
+    say('sheet-message', `${data.works.length} 点を書き出しました。`, true);
+  } catch (err) {
+    say('sheet-message', err.message);
+  }
+}));
+
+let plan = null;
+function showPlan() {
+  const state = (x) => (x.error ? 'wrong' : x.isNew ? 'new' : x.changes.length ? 'change' : 'same');
+  const count = (s) => plan.items.filter((x) => state(x) === s).length;
+  $('sheet-summary').textContent = `新規 ${count('new')} 点、変更 ${count('change')} 点、そのまま ${count('same')} 点${count('wrong') ? `、間違い ${count('wrong')} 点。赤い行を Excel で直して、もう一度読み込んでください。` : '。'}`;
+  $('sheet-rows').replaceChildren(...plan.items.map((x) => {
+    const tr = document.createElement('tr');
+    tr.className = state(x);
+    const words = { wrong: x.error, new: '新規', change: `変更：${x.changes.join('、')}`, same: 'そのまま' }[state(x)];
+    const order = plan.ids.indexOf(x.id) + 1; // 登録したあとの順番
+    tr.append(...[x.line, words, x.error ? x.order ?? '' : order, x.title, x.error ? x.date : formatDate(x.date) || '不明', x.concept, x.thoughts]
+      .map((v) => {
+        const td = document.createElement('td');
+        td.append(Object.assign(document.createElement('div'), { textContent: v }));
+        return td;
+      }));
+    return tr;
+  }));
+  $('sheet-save').disabled = !!count('wrong') || !(count('new') + count('change'));
+  $('sheet-check').hidden = false;
+}
+$('sheet-import').addEventListener('change', async () => {
+  const file = $('sheet-import').files[0];
+  $('sheet-import').value = '';
+  if (!file) return;
+  $('sheet-check').hidden = true;
+  say('sheet-message');
+  try {
+    await load();
+    plan = await readSheet(file, data.works);
+    if (!plan.items.length) throw new Error('作品が 1 行も書かれていません');
+    showPlan();
+  } catch (err) {
+    say('sheet-message', err.message);
+  }
+});
+$('sheet-cancel').addEventListener('click', () => { $('sheet-check').hidden = true; });
+$('sheet-save').addEventListener('click', async () => {
+  $('sheet-cancel').disabled = $('sheet-import').disabled = true;
+  await busy($('sheet-save'), '登録しています…', async (label) => {
+    try {
+      await importSheet(plan, api, (i, n) => label(`登録しています… ${i}/${n}`));
+      $('sheet-check').hidden = true;
+      const added = plan.items.filter((x) => x.isNew).length;
+      say('sheet-message', `登録しました。${added ? `新しい ${added} 点は「作業中」です。上の一覧の「絵を入れる」から、絵を入れてください。` : ''}`, true);
+    } catch (err) {
+      say('sheet-message', `${err.message}\n途中まで登録した分は残っています。${err.status === 409 ? 'Excel をもう一度読み込んでください。' : 'もう一度「この内容で登録する」を押せば、続きから直せます。'}`);
+    }
+    await load().catch(() => {});
+  });
+  $('sheet-cancel').disabled = $('sheet-import').disabled = false;
+});
+
 // ---------- 控え ----------
 
 $('export').addEventListener('click', () => busy($('export'), '書き出しています…', async (label) => {
   say('backup-message');
   try {
     data = await api('GET', 'admin');
-    const file = await exportAll(data, (i, n) => label(`書き出しています… ${i}/${n}`));
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: `michans-museum-${new Date().toISOString().slice(0, 10)}.json` });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    download(await exportAll(data, (i, n) => label(`書き出しています… ${i}/${n}`)), 'json');
     say('backup-message', `${data.works.length} 点を書き出しました。`, true);
   } catch (err) {
     say('backup-message', err.message);

@@ -65,17 +65,19 @@ async function sweep(env) {
 
 // ---------- 作品 ----------
 
-// 登録と編集。id はブラウザが作るので、送り直しても二重に増えない。画像は、替えるときだけ送られてくる
+// 登録と編集。id はブラウザが作るので、送り直しても二重に増えない。画像は、替えるときだけ送られてくる。
+// 画像のない新しい作品は「作業中」（image が空）。管理画面にだけ出て、美術館には出さない
 async function saveWork(env, id, data) {
   const wrong = checkWork(data);
   if (wrong) throw fail(400, wrong);
   const old = await env.DB.prepare('SELECT * FROM works WHERE id = ?').bind(id).first();
   const work = {
     title: data.title.trim(), date: data.date, concept: (data.concept ?? '').trim(), thoughts: (data.thoughts ?? '').trim(),
-    ...(old && { image: old.image, thumb: old.thumb, original: old.original, edit: old.edit, width: old.width, height: old.height }),
+    ...(old ? { image: old.image, thumb: old.thumb, original: old.original, edit: old.edit, width: old.width, height: old.height }
+      : { image: '', thumb: '', original: '', edit: '', width: 0, height: 0 }),
   };
   const fresh = [];
-  if (data.image !== undefined || !old) {
+  if (data.image !== undefined) {
     const { width, height } = data;
     if (![width, height].every((n) => Number.isInteger(n) && n > 0 && n <= 20000)) throw fail(400, '画像の大きさがわかりません');
     const edit = data.edit ? JSON.stringify(data.edit) : '';
@@ -145,7 +147,7 @@ async function museum(request, env) {
   const [works, artist, rose] = await Promise.all([
     allWorks(env), artistOf(env), known ? env.DB.prepare('SELECT work FROM roses WHERE visitor = ?').bind(known).first('work') : null]);
   const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : '';
-  return json({ works: works.map(publicWork), artist, rose }, 200, {
+  return json({ works: works.filter((w) => w.image).map(publicWork), artist, rose }, 200, {
     'Set-Cookie': `visitor=${visitor}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${400 * 86400}${secure}` }); // 400 日はブラウザの上限
 }
 
@@ -153,7 +155,7 @@ async function museum(request, env) {
 async function giveRose(request, env, { work }) {
   const visitor = visitorOf(request);
   if (!visitor) throw fail(400, 'Cookie を使えない設定なので、花を贈れません');
-  const given = await env.DB.prepare('INSERT INTO roses SELECT ?, id FROM works WHERE id = ? ON CONFLICT (visitor) DO UPDATE SET work = excluded.work RETURNING work')
+  const given = await env.DB.prepare("INSERT INTO roses SELECT ?, id FROM works WHERE id = ? AND image != '' ON CONFLICT (visitor) DO UPDATE SET work = excluded.work RETURNING work")
     .bind(visitor, String(work)).first();
   if (!given) throw fail(404, 'この絵は見つかりませんでした。開き直してください');
   return json({ ok: true });

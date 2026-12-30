@@ -22,7 +22,7 @@
     <button type="button" class="main-button" id="add">絵を追加する</button>
     <section aria-labelledby="list-title">
       <h2 id="list-title">展示中の絵 <small id="count"></small></h2>
-      <p class="note" id="list-note">上にある絵ほど、入口の近くに飾られます。左の印をつまんで動かすか、「前へ」「後ろへ」で入れ替えられます。</p>
+      <p class="note" id="list-note">上にある絵ほど、入口の近くに飾られます。左の印をつまんで動かすか、「前へ」「後ろへ」で入れ替えられます。「作業中」の作品は、絵を入れるまで美術館に出ません。</p>
       <p class="message" id="list-message" role="status"></p>
       <ol class="works" id="works"></ol>
     </section>
@@ -36,8 +36,30 @@
       </form>
     </details>
     <details>
-      <summary>控えを取る・戻す</summary>
-      <p class="note">絵と文をまとめて 1 つのファイルに残します。前の美術館で書き出したファイルも読み込めます。</p>
+      <summary>Excel でまとめて入力する</summary>
+      <p class="note">題名・作成日・コンセプト・込めた思い・掲載順を、Excel の表で書けます。新しい作品は、下の行に書き足してください（番号は空のまま）。絵は、読み込んだあとに上の一覧の「絵を入れる」から入れます。表から行を消しても、作品は消えません。</p>
+      <div class="row">
+        <button type="button" id="sheet-export">Excel を書き出す</button>
+        <label class="button">Excel を読み込む<input type="file" id="sheet-import" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+      </div>
+      <div id="sheet-check" hidden>
+        <p id="sheet-summary"></p>
+        <div class="table" tabindex="0" role="region" aria-label="読み込む内容の一覧">
+          <table>
+            <thead><tr><th>行</th><th>状態</th><th>登録後の掲載順</th><th>題名</th><th>作成日</th><th>コンセプト</th><th>込めた思い</th></tr></thead>
+            <tbody id="sheet-rows"></tbody>
+          </table>
+        </div>
+        <div class="row">
+          <button type="button" class="strong" id="sheet-save">この内容で登録する</button>
+          <button type="button" id="sheet-cancel">やめる</button>
+        </div>
+      </div>
+      <p class="message" id="sheet-message" role="status"></p>
+    </details>
+    <details>
+      <summary>絵ごとの控えを取る・戻す</summary>
+      <p class="note">絵と文、みっちゃんの紹介をまとめて 1 つのファイルに残します。Excel の表には小さな絵しか入らないので、絵を元に戻せるのはこちらだけです。前の美術館で書き出したファイルも読み込めます。</p>
       <div class="row">
         <button type="button" id="export">控えを書き出す</button>
         <label class="button">控えを読み込む<input type="file" id="import" accept=".json,application/json"></label>

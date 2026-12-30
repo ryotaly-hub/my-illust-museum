@@ -49,8 +49,29 @@ legend { padding: 0; margin-bottom: .25rem; font-size: .9rem; font-weight: 700; 
 .works b { display: block; line-height: 1.4; overflow-wrap: anywhere; }
 .works time { font-size: .82rem; color: #6f604d; }
 .works .roses { margin-left: 1em; font-size: .82rem; font-weight: 700; color: #a3202f; }
+.works .working { margin-left: 1em; padding: .1em .6em; border-radius: 3px; background: #4a4039; color: #fdfbf6; font-size: .75rem; font-weight: 700; }
 .works .buttons { grid-area: buttons; display: flex; gap: .4rem; }
 .works .buttons button { flex: 1; min-height: 44px; padding: 0 .2em; font-size: .85rem; white-space: nowrap; }
+
+#sheet-check { display: flex; flex-direction: column; gap: .7rem; }
+#sheet-check p { margin: 0; font-size: .92rem; }
+.table { max-height: 60vh; overflow: auto; border: 1px solid #ddceb3; border-radius: 4px; background: #fff; }
+.table:focus-visible { outline: 3px solid #8f6b32; outline-offset: 2px; }
+table { border-collapse: collapse; font-size: .85rem; line-height: 1.6; }
+th { position: sticky; top: 0; background: #4a4039; color: #fdfbf6; text-align: left; white-space: nowrap; }
+th, td { padding: .5em .7em; vertical-align: top; }
+td { border-top: 1px solid #ddceb3; min-width: 4.5em; white-space: pre-line; overflow-wrap: anywhere; }
+td:nth-child(1) { min-width: 0; }
+td:nth-child(2) { min-width: 9em; font-weight: 700; }
+td:nth-child(4) { min-width: 11em; }
+td:nth-child(5) { min-width: 8em; }
+td:nth-child(n + 6) { min-width: 20em; }
+td > div { max-height: 8em; overflow-y: auto; } /* 長い文は、マスの中で送る */
+details:has(#sheet-check:not([hidden])) { align-self: center; width: min(1180px, calc(100vw - 32px)); } /* 確かめる間だけ、広く使う */
+tr.new td { background: #eef3e8; }
+tr.change td { background: #fbf3df; }
+tr.wrong td { background: #f8e5e3; }
+tr.wrong td:nth-child(2) { min-width: 15em; color: #8a2f2c; }
 
 details { background: #fdfbf6; border: 1px solid #ddceb3; border-radius: 4px; padding: 0 1rem; }
 details[open] { padding-bottom: 1rem; }
